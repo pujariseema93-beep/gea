@@ -1,0 +1,2823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#e9f1ff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%276%27 fill=%27%230a0d0c%27/%3E%3Cpath d=%27M12 5v14M5 12h14%27 stroke=%27%23b9f2d0%27 stroke-width=%271.8%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Gea</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#e9f1ff; --bg2:#eef2ff; --surface:rgba(255,255,255,.55); --surface2:rgba(255,255,255,.75);
+  --line:rgba(110,135,190,.22); --line2:rgba(110,135,190,.34);
+  --hi:#16213f; --mid:#4a5a83; --muted:#7a88ab;
+  --mint:#2f8fe8; --ice:#5a7cf5; --lilac:#7a5cf0; --amber:#b7791f; --danger:#d0453a;
+  --accent:#2f8fe8;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overscroll-behavior:none}
+body{
+  background:var(--bg); color:var(--mid); font-family:var(--font); font-size:15px;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+  padding-top:var(--safe-t); padding-bottom:var(--safe-b);
+  overflow:hidden;
+}
+body::before{content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:radial-gradient(70% 45% at 20% 0%, color-mix(in srgb,var(--accent) 15%,transparent), transparent 70%),
+             radial-gradient(60% 40% at 100% 100%, color-mix(in srgb,var(--accent) 8%,transparent), transparent 70%);
+  transition:background .3s}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+input,textarea{font:inherit;color:inherit}
+.mono{font-family:var(--mono);font-size:.625rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+.app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column}
+
+/* ---------- top bar ---------- */
+.top{display:flex;align-items:center;gap:10px;padding:10px 16px;flex:0 0 auto}
+.top .brand{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--hi)}
+.top .brand b{color:var(--accent);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);transition:.2s}
+.dot.on{background:var(--mint);box-shadow:0 0 0 4px rgba(47,143,232,.15)}
+.dot.off{background:var(--amber)}
+.top .right{margin-left:auto;display:flex;gap:6px}
+.icon{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;
+  border:1px solid var(--line2);color:var(--mid)}
+.icon:active{background:var(--surface2)}
+.icon svg{width:17px;height:17px}
+
+/* ---------- status bar: clock + battery ---------- */
+.sbclock{margin-left:6px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--mid)}
+.sbbatt{font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--muted)}
+.sbbatt.low{color:var(--danger)}
+
+/* ---------- dock: pinned apps, above the space nav ---------- */
+.dock{flex:0 0 auto;display:flex;justify-content:center;gap:12px;padding:8px 14px;
+  border-top:1px solid var(--line);background:rgba(255,255,255,.62);backdrop-filter:blur(18px)}
+.dock button{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;font-size:20px;
+  border:1px solid var(--line);background:color-mix(in srgb,var(--accent) 14%,transparent);
+  color:var(--accent);transition:transform .1s}
+.dock button:active{transform:scale(.92)}
+
+/* ---------- views ---------- */
+.stage{flex:1;position:relative;min-height:0;overflow:hidden}
+.view{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:4px 16px 20px;display:none}
+.view[data-on="true"]{display:block}
+.view.fs{padding:0;display:none;flex-direction:column}
+.view.fs[data-on="true"]{display:flex}
+
+h1{font-size:26px;color:var(--hi);letter-spacing:-.025em;line-height:1.1;font-weight:640}
+h1 em{font-style:normal;color:var(--accent)}
+.sub{font-size:13px;color:var(--muted);margin-top:6px;max-width:36ch}
+
+/* app grid */
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:16px}
+@media (min-width:520px){.grid{grid-template-columns:repeat(3,1fr)}}
+.tile{display:flex;flex-direction:column;gap:8px;padding:15px 14px;border-radius:16px;
+  border:1px solid var(--line);background:rgba(255,255,255,.5);text-align:left;
+  min-height:118px;transition:transform .1s}
+.tile:active{transform:scale(.975);background:rgba(255,255,255,.7)}
+.tile .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:17px;
+  background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent)}
+.tile b{font-size:14px;color:var(--hi);font-weight:600;margin-top:auto}
+.tile small{font-size:11px;color:var(--muted);line-height:1.35}
+.tile .state{font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--amber)}
+.tile .state.ok{color:var(--accent)}
+
+/* android package rows */
+.row{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:14px;
+  border:1px solid var(--line);background:rgba(255,255,255,.45);margin-bottom:8px;min-height:60px}
+.row .n{flex:1;min-width:0}
+.row .n b{display:block;font-size:14px;color:var(--hi);font-weight:560}
+.row .n small{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.row .go{padding:9px 15px;border-radius:11px;border:1px solid var(--accent);color:var(--accent);
+  font-size:12.5px;min-width:64px}
+.row .go:active{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+
+/* full-screen app header */
+.fsbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);
+  background:rgba(255,255,255,.75);backdrop-filter:blur(16px);flex:0 0 auto}
+.fsbar .back{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;border:1px solid var(--line2)}
+.fsbar .back:active{background:var(--surface2)}
+.fsbar .t{flex:1;font-size:14px;color:var(--hi);font-weight:560;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fsbar .badge{font-family:var(--mono);font-size:8px;letter-spacing:.1em;text-transform:uppercase;
+  padding:3px 7px;border-radius:6px;border:1px solid var(--line2);color:var(--muted)}
+.fsbody{flex:1;min-height:0;position:relative;background:var(--bg2)}
+.fsbody iframe{width:100%;height:100%;border:none;display:block;background:var(--bg2)}
+
+/* surface (android frames) */
+.surface{position:absolute;inset:0;display:flex;flex-direction:column}
+.surface .meta{display:flex;gap:8px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line);
+  font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.surface .stage2{flex:1;min-height:0;display:grid;place-items:center;background:#000;overflow:hidden}
+.surface img{max-width:100%;max-height:100%;object-fit:contain}
+
+/* bottom nav */
+.nav{flex:0 0 auto;display:flex;gap:6px;padding:8px 12px calc(8px + var(--safe-b));
+  border-top:1px solid var(--line);background:rgba(255,255,255,.75);backdrop-filter:blur(18px)}
+.nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;
+  border-radius:12px;font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--muted);min-height:48px;justify-content:center}
+.nav button .d{width:8px;height:8px;border-radius:3px;background:var(--muted)}
+.nav button[aria-current="true"]{color:var(--accent);background:rgba(255,255,255,.55)}
+.nav button[aria-current="true"] .d{background:var(--accent)}
+
+/* sheet */
+.scrim{position:fixed;inset:0;z-index:80;background:rgba(30,50,110,.18);backdrop-filter:blur(6px);
+  display:none;align-items:flex-end}
+.scrim[data-open="true"]{display:flex}
+.sheet{width:100%;max-height:88dvh;overflow-y:auto;border-radius:20px 20px 0 0;
+  border-top:1px solid var(--line2);background:#f2f6ff;
+  padding:8px 18px calc(20px + var(--safe-b));animation:up .22s cubic-bezier(.2,.8,.3,1) both}
+@keyframes up{from{transform:translateY(30px);opacity:.6} to{transform:none;opacity:1}}
+.sheet .handle{width:38px;height:4px;border-radius:2px;background:var(--line2);margin:6px auto 14px}
+.sheet h3{font-size:16px;color:var(--hi);margin-bottom:4px;font-weight:600}
+.sheet p.desc{font-size:12.5px;color:var(--muted);margin-bottom:14px;line-height:1.5}
+.perm{display:flex;gap:10px;padding:10px 12px;border-radius:11px;border:1px solid var(--line);
+  background:rgba(255,255,255,.4);margin-bottom:7px}
+.perm .k{font-family:var(--mono);font-size:9.5px;color:var(--accent);min-width:84px;padding-top:1px}
+.perm .w{font-size:12px;line-height:1.45}
+.field{margin-bottom:13px}
+.field label{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.field input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line2);
+  background:rgba(255,255,255,.5);font-size:15px}
+.field input:focus{outline:none;border-color:var(--accent)}
+.btns{display:flex;gap:9px;margin-top:16px}
+.btn{padding:14px;border-radius:13px;border:1px solid var(--line2);font-size:14px;
+  font-weight:550;color:var(--mid);text-align:center}
+/* flex:1 belongs to a row of buttons, not to every button — in a column it
+   stretched a single button to fill the pane */
+.btns .btn{flex:1}
+.btn:active{background:rgba(255,255,255,.65)}
+.btn.p{background:var(--accent);color:#ffffff;border-color:transparent;font-weight:620}
+.warn{font-size:11.5px;color:var(--muted);line-height:1.5;padding:10px 12px;border-radius:10px;
+  border:1px dashed color-mix(in srgb,var(--amber) 40%,transparent);
+  background:color-mix(in srgb,var(--amber) 7%,transparent);margin-top:10px}
+
+/* audit */
+.ev{font-family:var(--mono);font-size:10.5px;line-height:1.5;color:var(--muted);
+  border-left:2px solid var(--line2);padding:4px 0 4px 9px;margin-bottom:3px;word-break:break-word}
+.ev .t{color:#8a97b8}
+.ev.ok{border-left-color:rgba(47,143,232,.5)} .ev.ok .a{color:var(--mint)}
+.ev.deny{border-left-color:rgba(208,69,58,.55)} .ev.deny .a{color:var(--danger)}
+.ev.info{border-left-color:rgba(110,135,190,.4)} .ev.info .a{color:var(--ice)}
+
+.toast{position:fixed;left:50%;bottom:calc(78px + var(--safe-b));transform:translate(-50%,12px);
+  z-index:95;opacity:0;padding:11px 18px;border-radius:999px;background:rgba(255,255,255,.95);
+  border:1px solid var(--line2);font-size:13px;color:var(--hi);transition:.2s;pointer-events:none;
+  max-width:88vw;text-align:center}
+.toast[data-show="true"]{opacity:1;transform:translate(-50%,0)}
+
+/* offline banner */
+.offline{position:fixed;left:0;right:0;top:var(--safe-t);z-index:70;padding:6px 14px;
+  background:var(--amber);color:#3a2a08;font-family:var(--mono);font-size:10px;
+  letter-spacing:.1em;text-transform:uppercase;text-align:center;display:none}
+.offline[data-on="true"]{display:block}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+
+/* ===== Phoenix theme: light glass, aurora, top-bar menu ===== */
+body{background:linear-gradient(160deg,#e4f3ff 0%,#e9e6ff 46%,#f2ebff 100%)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(52vw 52vw at -8% -18%,rgba(159,216,255,.85),transparent 65%),
+             radial-gradient(46vw 46vw at 108% -10%,rgba(201,184,255,.8),transparent 65%),
+             radial-gradient(60vw 60vw at 50% 120%,rgba(185,220,255,.8),transparent 62%)}
+.top{background:rgba(255,255,255,.55);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border-bottom:1px solid var(--line)}
+.dock{background:rgba(255,255,255,.65);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border-top:1px solid var(--line)}
+.tile{box-shadow:0 8px 22px rgba(70,110,200,.10), inset 0 1px 0 rgba(255,255,255,.9);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.sheet{background:#f4f8ff;border:1px solid var(--line2);box-shadow:0 -20px 50px rgba(60,90,170,.2)}
+
+.spacechip{display:flex;align-items:center;gap:7px;cursor:pointer;font:inherit;font-size:12px;
+  font-weight:700;color:var(--hi);background:rgba(255,255,255,.55);border:1px solid var(--line2);
+  border-radius:999px;padding:6px 11px;margin-left:2px;white-space:nowrap}
+.spacechip .dot2{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.spacechip .caret{font-size:9px;color:var(--muted)}
+
+.drop{position:absolute;left:12px;top:52px;z-index:130;min-width:190px;padding:6px;border-radius:16px;
+  border:1px solid var(--line2);background:rgba(255,255,255,.88);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  box-shadow:0 16px 40px rgba(60,90,170,.25);display:none;flex-direction:column;gap:2px}
+.drop[data-open="true"]{display:flex}
+.drop .mi{cursor:pointer;font:inherit;font-size:13px;font-weight:600;color:var(--mid);text-align:left;
+  padding:10px 12px;border-radius:11px;background:none;border:none}
+.drop .mi:hover,.drop .mi:active{background:rgba(255,255,255,.9);color:var(--hi)}
+.drop .mi.sep{border-top:1px solid var(--line);margin-top:5px;padding-top:11px;border-radius:0}
+.drop .mi.on{background:rgba(255,255,255,.95);color:var(--hi);font-weight:800}
+.drop.menu{left:auto;right:12px}
+
+.nav{display:none}
+.dockstart{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;font-size:20px;
+  color:#fff;background:linear-gradient(140deg,#4aa8ff,#8b78ff);
+  box-shadow:0 8px 18px rgba(88,120,255,.3)}
+.dsep{width:1px;height:26px;background:var(--line2);align-self:center}
+
+</style>
+</head>
+<body>
+
+<noscript>
+<div style="position:fixed;inset:0;z-index:300;background:#e9f1ff;color:#4a5a83;
+  font-family:system-ui,sans-serif;padding:28px 20px;line-height:1.6">
+  <div style="font-family:ui-monospace,monospace;font-size:11px;letter-spacing:.16em;
+    text-transform:uppercase;color:#7a88ab;margin-bottom:10px">Gea</div>
+  <h1 style="color:#16213f;font-size:22px;margin-bottom:12px">This needs JavaScript</h1>
+  <p style="font-size:14px;max-width:34ch">You are seeing the page without scripting — most
+  likely a file previewer opened it instead of a browser.</p>
+  <p style="font-size:14px;margin-top:14px">Open it in Chrome instead:</p>
+  <p style="font-family:ui-monospace,monospace;font-size:13px;color:#2f8fe8;margin-top:6px">
+    file:///sdcard/Download/Gea.html</p>
+</div>
+</noscript>
+<div class="offline" id="offline">offline — cached copy</div>
+<div id="fatal" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:200;
+  padding:12px 14px;background:#fdeceb;border-top:2px solid #d0453a;color:#a33a2c;
+  font-family:ui-monospace,monospace;font-size:11px;line-height:1.5;max-height:44vh;overflow:auto">
+  <b style="color:#7a1f16">Gea could not start.</b>
+  <div id="fatalMsg" style="margin-top:6px;word-break:break-word"></div>
+  <div style="margin-top:6px;color:#8a4a40">Open this file in Chrome directly:
+    <code>file:///sdcard/Download/Gea.html</code></div>
+</div>
+
+<div class="app">
+  <div class="top">
+    <span class="brand"><b>Gea</b></span>
+    <button class="spacechip" id="spaceChip" aria-label="Switch space">
+      <span class="dot2" id="spaceDot"></span><span id="spaceChipName">Work</span><span class="caret">▾</span>
+    </button>
+    <span class="dot" id="agentDot"></span>
+    <span class="sbclock" id="sbClock">--:--</span>
+    <span class="sbbatt" id="sbBatt"></span>
+    <div class="right">
+      <button class="icon" id="btnApps" aria-label="Apps">▦</button>
+      <button class="icon" id="btnMenu" aria-label="Menu">⋮</button>
+    </div>
+  </div>
+
+  <div class="drop" id="spaceDrop" data-open="false"></div>
+  <div class="drop menu" id="geaMenu" data-open="false">
+    <button class="mi" id="gmSearch">Search</button>
+    <button class="mi" id="btnAudit">History</button>
+    <button class="mi" id="btnSettings">Settings</button>
+    <button class="mi" id="gmShare">Share space</button>
+    <button class="mi sep" id="gmAbout">About Gea</button>
+  </div>
+
+  <div class="stage" id="stage">
+    <!-- home -->
+    <section class="view" id="v-home" data-on="true">
+      <h1>Space <em id="spaceName">Work</em></h1>
+
+      <button id="searchBtn" style="display:flex;align-items:center;gap:10px;width:100%;
+        margin-top:14px;padding:13px 15px;border-radius:14px;border:1px solid var(--line2);
+        background:rgba(255,255,255,.5);color:var(--muted);font-size:14px;text-align:left">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        Search apps and files
+      </button>
+
+      <div id="recentsWrap" style="display:none;margin-top:20px">
+        <div class="mono" style="margin-bottom:8px">Recent</div>
+        <div id="recents" style="display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px"></div>
+      </div>
+
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-top:22px">
+        <div class="mono">All apps</div>
+        <button id="drawerBtn" style="font-family:var(--mono);font-size:10px;letter-spacing:.1em;
+          text-transform:uppercase;color:var(--accent)">Drawer ›</button>
+      </div>
+      <div id="firstrun" style="display:none;margin-top:14px;padding:12px 14px;border-radius:14px;border:1px dashed color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 7%,transparent);font-size:12.5px;line-height:1.55"><b style="color:var(--hi)">Tap any card below to install and open it.</b><br>Everything runs in this file. No server, no download.</div>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <!-- search -->
+    <section class="view" id="v-search">
+      <div style="display:flex;gap:9px;align-items:center;margin-bottom:6px">
+        <input id="searchInput" placeholder="Apps and files…" spellcheck="false" autocomplete="off"
+          style="flex:1;padding:13px 15px;border-radius:14px;border:1px solid var(--line2);
+          background:rgba(255,255,255,.55);font-size:15px;color:var(--hi)">
+        <button id="searchClose" style="width:44px;height:44px;border-radius:14px;border:1px solid var(--line2);
+          color:var(--mid);flex:0 0 auto">✕</button>
+      </div>
+      <div id="searchOut" style="margin-top:14px"></div>
+    </section>
+
+    <!-- android -->
+    <section class="view" id="v-android">
+      <h1>Android</h1>
+      <p class="sub" id="andStatus">Connecting to the host agent…</p>
+      <div id="andList" style="margin-top:14px"></div>
+      <div class="btns">
+        <button class="btn" id="andRefresh">Refresh</button>
+        <button class="btn" id="andStop">Stop session</button>
+      </div>
+    </section>
+
+    <!-- full-screen app host -->
+    <section class="view fs" id="v-app">
+      <div class="fsbar">
+        <button class="back" id="backBtn" aria-label="Back">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <span class="t" id="appTitle">App</span>
+        <span class="badge" id="appBadge">null origin</span>
+      </div>
+      <div class="fsbody" id="appBody"></div>
+    </section>
+  </div>
+
+  <div class="dock" id="dock"></div>
+  <div class="nav" id="nav"></div>
+</div>
+
+<!-- install / permission sheet -->
+<div class="scrim" id="installScrim">
+  <div class="sheet">
+    <div class="handle"></div>
+    <h3 id="instTitle">Install</h3>
+    <p class="desc" id="instDesc"></p>
+    <div id="instPerms"></div>
+    <div class="warn">Grants are stored by the host. An app cannot widen its own permissions.</div>
+    <div class="btns">
+      <button class="btn" id="instCancel">Cancel</button>
+      <button class="btn p" id="instGo">Install</button>
+    </div>
+  </div>
+</div>
+
+<!-- settings sheet -->
+<div class="scrim" id="setScrim">
+  <div class="sheet">
+    <div class="handle"></div>
+    <h3>Settings</h3>
+    <div class="field"><label>Agent address</label>
+      <input id="setAgent" placeholder="http://192.168.1.10:8790" spellcheck="false" autocapitalize="off"></div>
+    <div class="field"><label>Phone endpoint</label>
+      <input id="setPhone" placeholder="http://192.168.1.10:8791" spellcheck="false" autocapitalize="off"></div>
+    <div class="warn">Optional — for the remote half. Run <b>gea_agent.py</b> on the machine you
+      want to reach, same Wi-Fi. Without it Gea runs entirely in this browser.</div>
+    <div class="field" style="margin-top:14px"><label>Model API key</label>
+      <input id="setKey" type="password" placeholder="optional"></div>
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+      <div class="mono" style="margin-bottom:10px">Data</div>
+      <div id="storeNote" style="font-size:12px;line-height:1.5;margin-bottom:10px"></div>
+      <div class="btns" style="margin-top:0">
+        <button class="btn" id="exportBtn">Export</button>
+        <button class="btn" id="importBtn">Import</button>
+      </div>
+      <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+    </div>
+    <div class="mono" id="verLine" style="margin-top:16px;text-align:center"></div>
+
+    <div class="btns">
+      <button class="btn" id="setCancel">Cancel</button>
+      <button class="btn p" id="setSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- app drawer -->
+<div class="scrim" id="drawerScrim">
+  <div class="sheet">
+    <div class="handle"></div>
+    <h3>All apps</h3>
+    <input id="drawerFilter" placeholder="Filter…" spellcheck="false"
+      style="width:100%;margin-top:12px;padding:12px 14px;border-radius:12px;
+      border:1px solid var(--line2);background:rgba(255,255,255,.55);font-size:14px;color:var(--hi)">
+    <div id="drawerGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px"></div>
+  </div>
+</div>
+
+<!-- pairing sheet -->
+<div class="scrim" id="pairScrim">
+  <div class="sheet">
+    <div class="handle"></div>
+    <h3>Pair with the host</h3>
+    <p class="desc">The agent prints a code when it starts. Type it here once — this device
+      is remembered after that.</p>
+    <div class="field"><label>Pairing code</label>
+      <input id="pairCode" placeholder="ABCD-EFGH" autocapitalize="characters"
+             autocomplete="off" spellcheck="false" style="letter-spacing:.12em;font-family:var(--mono)"></div>
+    <div id="pairMsg" style="font-size:12.5px;color:var(--muted);min-height:18px"></div>
+    <div class="btns">
+      <button class="btn" id="pairCancel">Cancel</button>
+      <button class="btn p" id="pairGo">Pair</button>
+    </div>
+  </div>
+</div>
+
+<!-- audit sheet -->
+<div class="scrim" id="auditScrim">
+  <div class="sheet">
+    <div class="handle"></div>
+    <h3>History</h3>
+    <div id="auditList" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- share sheet -->
+<div class="scrim" id="shareScrim">
+  <div class="sheet">
+    <div class="handle"></div>
+    <h3 id="shareTitle">Share this space</h3>
+    <p class="desc" id="shareDesc"></p>
+    <textarea id="shareLink" readonly rows="4" style="width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.7);font-family:var(--mono);font-size:10px;color:var(--hi);word-break:break-all"></textarea>
+    <div class="btns">
+      <button class="btn" id="shareCopy">Copy link</button>
+      <button class="btn p" id="shareImport" style="display:none">Import</button>
+      <button class="btn" id="shareClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="updateBar" style="display:none;position:fixed;left:0;right:0;
+  bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:120;margin:0 12px;
+  padding:11px 14px;border-radius:14px;border:1px solid rgba(47,143,232,.45);
+  background:#f4f7ff;box-shadow:0 10px 30px rgba(0,0,0,.5);
+  display:none;align-items:center;gap:10px">
+  <span style="flex:1;font-size:12.5px;color:#16213f">A new version is available.</span>
+  <button id="updateReload" style="padding:8px 14px;border-radius:10px;border:none;
+    background:#2f8fe8;color:#ffffff;font-size:12.5px;font-weight:620">Reload</button>
+  <button id="updateLater" style="padding:8px 10px;border-radius:10px;border:1px solid rgba(110,135,190,.34);
+    background:none;color:#7a88ab;font-size:12px">Later</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+window.addEventListener('error', (e) => {
+  const box = document.getElementById('fatal');
+  const msg = document.getElementById('fatalMsg');
+  if (!box || !msg) return;
+  box.style.display = 'block';
+  msg.textContent = (e.message || 'unknown error') + '  @ line ' + (e.lineno || '?');
+});
+
+(() => {
+'use strict';
+
+/* ---------------------------------------------------------------------------
+   Gea for Android — the same capability model as the desktop shell, with a
+   phone interaction model: one app at a time, full screen, thumb-reachable
+   navigation, no draggable windows (they do not work on a phone).
+
+   Sandboxing is unchanged: web apps still run in an iframe with
+   sandbox="allow-scripts" at a null origin, and every call is checked against
+   the grant the host stored at install.
+   ------------------------------------------------------------------------- */
+
+const PERM = {
+  'fs.list':  'See file names in this space',
+  'fs.read':  'Read file contents in this space',
+  'fs.write': 'Create and change files in this space',
+  'fs.delete':'Delete files in this space',
+  'ai.chat':  'Send prompts to the model with your key',
+  'ui.notify':'Show a notification',
+  'android.list':   'Ask the agent which Android apps exist',
+  'android.launch': 'Ask the host to start an Android app',
+  'android.surface':'Receive screenshots of the Android session',
+  'phone.notifications':'Read and dismiss this phone\'s notifications',
+  'phone.apps':         'List and launch apps on this phone',
+  'phone.screen':       'View this phone\'s screen — asked again each session',
+  'sys.read':           'Read CPU, memory, disk and process names — never change them',
+};
+
+const SDK = `
+<script>
+(function(){
+  let seq=0; const w=new Map(); const L={};
+  function rpc(m,a){return new Promise((res,rej)=>{const id='r'+(++seq);w.set(id,{res,rej});
+    parent.postMessage({__gea:1,type:'rpc',id,method:m,args:a||[]},'*');});}
+  addEventListener('message',e=>{const d=e.data;if(!d||!d.__gea)return;
+    if(d.type==='res'){const h=w.get(d.id);if(!h)return;w.delete(d.id);
+      d.error?h.rej(new Error(d.error)):h.res(d.result);}
+    else if(d.type==='event'){(L[d.name]||[]).forEach(f=>f(d.data));}});
+  window.gea={info:()=>rpc('app.info'),list:()=>rpc('fs.list'),read:p=>rpc('fs.read',[p]),
+    write:(p,c)=>rpc('fs.write',[p,c]),del:p=>rpc('fs.delete',[p]),chat:m=>rpc('ai.chat',[m]),notify:t=>rpc('ui.notify',[t]),
+    on:(n,f)=>{(L[n]=L[n]||[]).push(f);},ready:()=>parent.postMessage({__gea:1,type:'ready'},'*')};
+})();
+<\/script>`;
+
+const BASE_CSS = `
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#eef2ff;color:#4a5a83;font-family:system-ui,-apple-system,Roboto,sans-serif;
+  font-size:15px;line-height:1.5;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));overflow:auto}
+h2{font-size:17px;color:#16213f;margin-bottom:12px;font-weight:600}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#7a88ab}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+input,textarea{font:inherit;color:inherit;width:100%;padding:13px 14px;border-radius:12px;
+  border:1px solid rgba(110,135,190,.34);background:rgba(255,255,255,.7);font-size:15px}
+input:focus,textarea:focus{outline:none;border-color:rgba(47,143,232,.55)}
+.btn{padding:13px 16px;border-radius:12px;border:1px solid rgba(110,135,190,.34);font-size:14px;min-height:48px}
+.btn.p{background:#2f8fe8;color:#ffffff;border-color:transparent;font-weight:620}
+.err{color:#d0453a;font-size:12.5px;margin-top:10px;font-family:ui-monospace,monospace}
+.ok{color:#2f8fe8}
+</style>`;
+
+const APPS = [
+  { id:'notes', name:'Notes', glyph:'✎', version:'1.0.0',
+    desc:'Reads and writes plain files in this space.',
+    perms:['fs.list','fs.read','fs.write'],
+    html:`${BASE_CSS}
+<h2>Notes</h2>
+<div class="mono" style="margin-bottom:8px">file in this space</div>
+<input id="fn" value="note.md" spellcheck="false" autocapitalize="off">
+<textarea id="tx" rows="10" style="margin-top:10px;resize:vertical"></textarea>
+<div style="display:flex;gap:9px;margin-top:11px">
+  <button class="btn p" id="save" style="flex:1">Save</button>
+  <button class="btn" id="load" style="flex:1">Load</button>
+</div>
+<div class="err" id="msg"></div>
+<script>
+const fn=document.getElementById('fn'),tx=document.getElementById('tx'),msg=document.getElementById('msg');
+async function load(){try{const r=await gea.read(fn.value);tx.value=r.content;msg.textContent='loaded';msg.className='ok';}
+catch(e){msg.textContent=e.message;msg.className='err';}}
+async function save(){try{await gea.write(fn.value,tx.value);msg.textContent='saved';msg.className='ok';}
+catch(e){msg.textContent=e.message;msg.className='err';}}
+document.getElementById('load').onclick=load;
+document.getElementById('save').onclick=save;
+gea.ready();load();
+<\/script>` },
+
+  { id:'files', name:'Files', glyph:'▤', version:'3.0.0',
+    desc:'Browse files by folder — Offline Maps, Work, Personal and any you add.',
+    perms:['fs.list','fs.read','fs.write','fs.delete'],
+    html:`${BASE_CSS}
+<style>
+.chip{flex:0 0 auto;padding:8px 12px;border-radius:999px;font-size:12px;border:1px solid rgba(110,135,190,.34);color:#4a5a83;background:none;white-space:nowrap}
+.chip[data-on="true"]{border-color:rgba(47,143,232,.6);color:#2f8fe8;background:rgba(47,143,232,.12)}
+.frow{display:flex;align-items:center;gap:8px;padding:12px 13px;border-radius:12px;border:1px solid rgba(110,135,190,.22);background:rgba(255,255,255,.45)}
+.fnm{font-size:14px;color:#16213f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ftag{font-family:ui-monospace,monospace;font-size:8.5px;letter-spacing:.08em;text-transform:uppercase;color:#7a88ab;border:1px solid rgba(110,135,190,.3);border-radius:7px;padding:3px 7px;background:none;white-space:nowrap}
+</style>
+<h2>Files</h2>
+<div class="mono" style="margin-bottom:10px" id="where">this space</div>
+<div id="folders" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px"></div>
+<div id="list" style="display:flex;flex-direction:column;gap:6px"></div>
+<div style="display:flex;gap:8px;margin-top:14px">
+  <input id="newName" placeholder="new-file.md" spellcheck="false" autocapitalize="off" style="flex:1">
+  <button class="btn p" id="create" style="flex:0 0 auto">New</button>
+</div>
+<div class="err" id="msg"></div>
+<script>
+const list=document.getElementById('list'),msg=document.getElementById('msg');
+const META='folders.json';
+let folders=['Offline Maps','Work','Personal','Music','Video'];
+let map={};
+let cur='All';
+function folderOf(n){ return map[n]||''; }
+async function loadFolders(){
+  try{ const f=await gea.read(META); const j=JSON.parse(f.content||'{}');
+    if(Array.isArray(j.folders)&&j.folders.length) folders=j.folders;
+    map=(j.map&&typeof j.map==='object')?j.map:{}; }
+  catch(e){ map={}; }
+  renderFolders();
+}
+async function saveFolders(){ try{ await gea.write(META, JSON.stringify({folders, map})); }catch(e){} }
+function renderFolders(){
+  const host=document.getElementById('folders'); host.innerHTML='';
+  function chip(name){
+    const b=document.createElement('button'); b.className='chip'; b.textContent=name;
+    b.dataset.on=String(name===cur);
+    b.onclick=()=>{ cur=name; renderFolders(); refresh(); };
+    host.appendChild(b);
+  }
+  chip('All'); folders.forEach(chip);
+  const add=document.createElement('button'); add.className='chip'; add.textContent='+ Folder';
+  add.onclick=()=>{
+    const n=(prompt('New folder name')||'').trim();
+    if(!n||folders.indexOf(n)>=0) return;
+    folders.push(n); saveFolders(); renderFolders();
+  };
+  host.appendChild(add);
+}
+async function refresh(){
+  try{
+    const r=await gea.list();
+    const items=r.items.filter(it=>it.name!==META);
+    const shown=(cur==='All')?items:items.filter(it=>folderOf(it.name)===cur);
+    if(!shown.length){ list.innerHTML='<div class="mono">'+(cur==='All'?'empty space — create a file below':'nothing in '+cur)+'</div>'; return; }
+    list.innerHTML='';
+    shown.sort((a,b)=>a.name.localeCompare(b.name)).forEach(it=>{
+      const row=document.createElement('div'); row.className='frow';
+      const meta=document.createElement('div'); meta.style.cssText='flex:1;min-width:0';
+      const nm=document.createElement('div'); nm.className='fnm'; nm.textContent=it.name;
+      const sz=document.createElement('div'); sz.className='mono'; sz.style.marginTop='2px'; sz.textContent=it.size+' bytes';
+      meta.appendChild(nm); meta.appendChild(sz);
+      const tag=document.createElement('button'); tag.className='ftag'; tag.textContent=folderOf(it.name)||'Unsorted';
+      tag.onclick=()=>{
+        const opts=[''].concat(folders);
+        const i=opts.indexOf(folderOf(it.name));
+        const next=opts[(i+1)%opts.length];
+        if(next) map[it.name]=next; else delete map[it.name];
+        saveFolders(); refresh();
+      };
+      const open=document.createElement('button'); open.className='btn'; open.textContent='Open'; open.style.flex='0 0 auto';
+      const del=document.createElement('button'); del.className='btn'; del.textContent='✕'; del.style.flex='0 0 auto';
+      open.onclick=async()=>{
+        try{const f=await gea.read(it.name);
+          list.innerHTML='<div class="mono">'+it.name+'</div><pre style="white-space:pre-wrap;'+
+            'font-family:ui-monospace,monospace;font-size:12.5px;margin-top:10px;line-height:1.7">'+
+            f.content.replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))+'</pre>';
+        }catch(e){msg.textContent=e.message;msg.className='err';}
+      };
+      del.onclick=async()=>{
+        if(!confirm('Delete '+it.name+'?'))return;
+        try{await gea.del(it.name);msg.textContent='deleted '+it.name;msg.className='ok';refresh();}
+        catch(e){msg.textContent=e.message;msg.className='err';}
+      };
+      row.appendChild(meta); row.appendChild(tag); row.appendChild(open); row.appendChild(del);
+      list.appendChild(row);
+    });
+  }catch(e){msg.textContent=e.message;msg.className='err';}
+}
+document.getElementById('create').onclick=async()=>{
+  const n=document.getElementById('newName').value.trim();
+  if(!n)return;
+  try{await gea.write(n,'');
+    if(cur!=='All'){ map[n]=cur; await saveFolders(); }
+    msg.textContent='created '+n+(cur!=='All'?' in '+cur:''); msg.className='ok';
+    document.getElementById('newName').value='';refresh();}
+  catch(e){msg.textContent=e.message;msg.className='err';}
+};
+loadFolders().then(refresh);
+gea.ready();
+<\/script>` },
+
+  { id:'assistant', name:'Assistant', glyph:'✦', version:'0.3.0',
+    desc:'Talks to the model with your key. The chat is kept in this space.',
+    perms:['fs.list','fs.read','fs.write','ai.chat'],
+    html:`${BASE_CSS}
+<style>
+.msg{border:1px solid rgba(110,135,190,.22);border-radius:12px;padding:11px 12px;margin-bottom:9px;background:rgba(255,255,255,.4)}
+.msg.u{border-color:rgba(110,135,190,.3);background:rgba(255,255,255,.5)}
+.msg .tx{white-space:pre-wrap;font-size:13.5px;margin-top:3px;color:#4a5a83}
+.msg.u .tx{color:#5a7cf5}
+.cb{margin-top:8px;border:1px solid rgba(110,135,190,.28);border-radius:10px;overflow:hidden;background:#ffffff}
+.cbh{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid rgba(110,135,190,.22);background:rgba(255,255,255,.45)}
+.cbh .lg{flex:1;font-family:ui-monospace,monospace;font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:#7a88ab}
+.cbh button{font-size:11px;padding:5px 9px;border-radius:8px;border:1px solid rgba(110,135,190,.34);color:#4a5a83}
+.cbh button:active{background:rgba(255,255,255,.65)}
+.cb pre{margin:0;padding:10px 11px;overflow-x:auto;font-family:ui-monospace,monospace;font-size:12px;line-height:1.6;color:#16213f}
+</style>
+<h2>Assistant</h2>
+<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+  <div class="mono" id="where" style="flex:1">chat saved in this space</div>
+  <button class="btn" id="newChat" style="flex:0 0 auto">New chat</button>
+</div>
+<div id="log"></div>
+<textarea id="q" rows="2" placeholder="ask something…"></textarea>
+<div style="display:flex;gap:9px;margin-top:10px">
+  <button class="btn p" id="go" style="flex:1">Send</button>
+  <button class="btn" id="ctx" style="flex:1">Attach files</button>
+</div>
+<div class="err" id="msg"></div>
+<script>
+const log=document.getElementById('log'),q=document.getElementById('q'),msg=document.getElementById('msg');
+const CHAT='assistant-chat.json';
+let msgs=[], ctx='';
+const LANG={python:'py',py:'py',javascript:'js',js:'js',typescript:'ts',ts:'ts',html:'html',css:'css',json:'json',bash:'sh',sh:'sh',shell:'sh',sql:'sql',markdown:'md',md:'md',c:'c',cpp:'cpp',java:'java',go:'go',rust:'rs',rs:'rs',yaml:'yaml',yml:'yaml',xml:'xml',diff:'diff',text:'txt',txt:'txt'};
+function ext(l){ return LANG[String(l||'').toLowerCase()] || 'txt'; }
+function fallbackCopy(t){
+  const ta=document.createElement('textarea'); ta.value=t; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  let ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+  ta.remove(); return ok;
+}
+function copyText(t){
+  if(navigator.clipboard && navigator.clipboard.writeText)
+    return navigator.clipboard.writeText(t).then(()=>true).catch(()=>fallbackCopy(t));
+  return Promise.resolve(fallbackCopy(t));
+}
+function codeBlock(lang,code,mi,bi){
+  const box=document.createElement('div'); box.className='cb';
+  const head=document.createElement('div'); head.className='cbh';
+  const lg=document.createElement('span'); lg.className='lg'; lg.textContent=(lang||'text');
+  const cp=document.createElement('button'); cp.textContent='Copy';
+  const sv=document.createElement('button'); sv.textContent='Save .'+ext(lang);
+  const pre=document.createElement('pre'); pre.textContent=code;
+  head.appendChild(lg); head.appendChild(cp); head.appendChild(sv);
+  cp.onclick=()=>{ copyText(code).then(ok=>{ cp.textContent=ok?'Copied':'Failed'; setTimeout(()=>cp.textContent='Copy',1200); }); };
+  sv.onclick=async()=>{
+    const name='code-'+(mi+1)+'-'+(bi+1)+'.'+ext(lang);
+    try{ await gea.write(name, code); sv.textContent='Saved '+name; setTimeout(()=>sv.textContent='Save .'+ext(lang),1500); }
+    catch(e){ msg.textContent=e.message; msg.className='err'; }
+  };
+  box.appendChild(head); box.appendChild(pre);
+  return box;
+}
+function renderAll(){
+  log.innerHTML='';
+  if(!msgs.length){ log.innerHTML='<div class="mono">no messages yet — ask something</div>'; return; }
+  msgs.forEach((m,mi)=>{
+    const w=document.createElement('div'); w.className='msg'+(m.role==='user'?' u':'');
+    const h=document.createElement('div'); h.className='mono'; h.textContent=(m.role==='user'?'you':'assistant');
+    w.appendChild(h);
+    const text=String(m.text||'');
+    const re=/\\u0060\\u0060\\u0060([A-Za-z0-9_+#-]*)\\n([\\s\\S]*?)\\u0060\\u0060\\u0060/g;
+    let last=0, mm, bi=0;
+    while((mm=re.exec(text))){
+      if(mm.index>last){ const t=document.createElement('div'); t.className='tx'; t.textContent=text.slice(last,mm.index); w.appendChild(t); }
+      w.appendChild(codeBlock(mm[1], mm[2], mi, bi++));
+      last=re.lastIndex;
+    }
+    if(last<text.length){ const t=document.createElement('div'); t.className='tx'; t.textContent=text.slice(last); w.appendChild(t); }
+    log.appendChild(w);
+  });
+}
+async function loadChat(){
+  try{ const f=await gea.read(CHAT); const j=JSON.parse(f.content||'{}'); msgs=Array.isArray(j.messages)?j.messages:[]; }
+  catch(e){ msgs=[]; }
+  renderAll();
+}
+async function saveChat(){ try{ await gea.write(CHAT, JSON.stringify({messages:msgs})); }catch(e){} }
+document.getElementById('ctx').onclick=async()=>{try{const r=await gea.list();const p=[];
+  for(const it of r.items.slice(0,4)){const f=await gea.read(it.name);p.push('--- '+it.name+' ---\\n'+f.content);}
+  ctx=p.join('\\n\\n');msg.textContent=r.items.length+' files attached';msg.className='ok';
+}catch(e){msg.textContent=e.message;msg.className='err';}};
+document.getElementById('go').onclick=async()=>{
+  const t=q.value.trim(); if(!t) return;
+  q.value=''; msg.textContent='';
+  msgs.push({role:'user', text:t, ts:Date.now()});
+  renderAll(); await saveChat();
+  const pl=[{role:'system',content:'You are an assistant inside a Gea space. Be brief. Put code in fenced blocks with a language label.'}];
+  if(ctx) pl.push({role:'system',content:'Space files:\\n'+ctx});
+  msgs.slice(-8).forEach(m=>pl.push({role:m.role, content:m.text}));
+  try{
+    const r=await gea.chat(pl);
+    msgs.push({role:'assistant', text:r.text, ts:Date.now()});
+    renderAll(); await saveChat();
+  }catch(e){ msg.textContent=e.message; msg.className='err'; }
+};
+document.getElementById('newChat').onclick=async()=>{
+  if(!confirm('Start a new chat? The current one is cleared.')) return;
+  msgs=[]; renderAll(); await saveChat();
+};
+gea.ready(); loadChat();
+<\/script>` },
+
+  { id:'clock', name:'Clock', glyph:'◷', version:'1.0.0',
+    desc:'Needs no permissions at all.',
+    perms:[],
+    html:`${BASE_CSS}
+<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:calc(100dvh - 40px);gap:8px">
+  <div id="t" style="font-family:ui-monospace,monospace;font-size:44px;color:#2f8fe8;letter-spacing:.03em">--:--</div>
+  <div class="mono" id="d"></div>
+  <div class="mono" style="margin-top:12px;opacity:.6">permissions: none</div>
+</div>
+<script>
+function tick(){const n=new Date();
+  document.getElementById('t').textContent=n.toTimeString().slice(0,5);
+  document.getElementById('d').textContent=n.toDateString();}
+tick();setInterval(tick,1000);gea.ready();
+<\/script>` },
+
+
+  { id:'alarm', name:'Alarm', glyph:'⏰', version:'1.0.0',
+    desc:'Alarms that ring while Gea is open. Kept in this space.',
+    perms:['fs.list','fs.read','fs.write'],
+    html:`${BASE_CSS}
+<style>
+.al{display:flex;align-items:center;gap:10px;padding:12px 13px;border-radius:12px;border:1px solid rgba(110,135,190,.22);background:rgba(255,255,255,.45);margin-bottom:8px}
+.al .tm{font-family:ui-monospace,monospace;font-size:22px;color:#16213f}
+.al .lb{flex:1;min-width:0;font-size:12px;color:#7a88ab;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sw{width:46px;height:26px;border-radius:999px;border:1px solid rgba(110,135,190,.36);position:relative;flex:0 0 auto;background:none}
+.sw i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#7a88ab;transition:.15s}
+.sw[data-on="true"]{background:rgba(47,143,232,.3);border-color:rgba(47,143,232,.6)}
+.sw[data-on="true"] i{left:22px;background:#2f8fe8}
+#ring{position:fixed;inset:0;background:rgba(30,50,110,.22);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:9}
+#ring[data-on="true"]{display:flex}
+</style>
+<h2>Alarm</h2>
+<div id="list"></div>
+<div style="display:flex;gap:8px;margin-top:12px">
+  <input id="at" type="time" style="flex:1">
+  <button class="btn p" id="add" style="flex:0 0 auto">Add</button>
+</div>
+<input id="lb" placeholder="label (optional)" style="margin-top:8px">
+<div class="err" id="msg"></div>
+<div id="ring">
+  <div class="mono">ALARM</div>
+  <div id="ringT" style="font-size:40px;color:#16213f;font-family:ui-monospace,monospace"></div>
+  <div id="ringL" style="font-size:14px"></div>
+  <div style="display:flex;gap:10px;margin-top:10px">
+    <button class="btn" id="snooze">Snooze 5m</button>
+    <button class="btn p" id="dismiss">Dismiss</button>
+  </div>
+</div>
+<script>
+const list=document.getElementById('list'),msg=document.getElementById('msg');
+let alarms=[], ringing=null, ringTimer=null, audioCtx=null;
+function pad(n){ return String(n).padStart(2,'0'); }
+function hm(d){ return pad(d.getHours())+':'+pad(d.getMinutes()); }
+function render(){
+  list.innerHTML='';
+  if(!alarms.length){ list.innerHTML='<div class="mono">no alarms yet</div>'; return; }
+  alarms.forEach((a,i)=>{
+    const row=document.createElement('div'); row.className='al';
+    const tm=document.createElement('div'); tm.className='tm'; tm.textContent=a.time;
+    const lb=document.createElement('div'); lb.className='lb'; lb.textContent=a.label||'';
+    const sw=document.createElement('button'); sw.className='sw'; sw.dataset.on=String(!!a.on);
+    sw.innerHTML='<i></i>';
+    sw.onclick=()=>{ a.on=!a.on; save(); render(); };
+    const del=document.createElement('button'); del.className='btn'; del.textContent='✕';
+    del.onclick=()=>{ alarms.splice(i,1); save(); render(); };
+    row.appendChild(tm); row.appendChild(lb); row.appendChild(sw); row.appendChild(del);
+    list.appendChild(row);
+  });
+}
+async function save(){ try{ await gea.write('alarms.json', JSON.stringify({alarms})); }catch(e){} }
+async function load(){
+  try{ const f=await gea.read('alarms.json'); const j=JSON.parse(f.content||'{}');
+    alarms=Array.isArray(j.alarms)?j.alarms:[]; }
+  catch(e){ alarms=[]; }
+  render();
+}
+document.getElementById('add').onclick=()=>{
+  const t=document.getElementById('at').value;
+  if(!t){ msg.textContent='pick a time first'; msg.className='err'; return; }
+  alarms.push({ time:t, label:(document.getElementById('lb').value||'').trim(), on:true, fired:'' });
+  document.getElementById('lb').value='';
+  save(); render();
+  msg.textContent='alarm set for '+t; msg.className='ok';
+};
+function beep(){
+  try{
+    if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type='sine'; o.frequency.value=880;
+    o.connect(g); g.connect(audioCtx.destination);
+    const t=audioCtx.currentTime;
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.25,t+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.35);
+    o.start(t); o.stop(t+0.4);
+  }catch(e){}
+}
+function showRing(a){
+  ringing=a;
+  document.getElementById('ringT').textContent=a.time;
+  document.getElementById('ringL').textContent=a.label||'';
+  document.getElementById('ring').dataset.on='true';
+  beep(); if(ringTimer) clearInterval(ringTimer); ringTimer=setInterval(beep,1300);
+  try{ gea.notify('Alarm '+a.time+(a.label?' · '+a.label:'')); }catch(e){}
+}
+function stopRing(){
+  if(ringTimer){ clearInterval(ringTimer); ringTimer=null; }
+  document.getElementById('ring').dataset.on='false';
+  ringing=null;
+}
+document.getElementById('dismiss').onclick=stopRing;
+document.getElementById('snooze').onclick=()=>{
+  if(ringing){ ringing.time=hm(new Date(Date.now()+5*60000)); ringing.fired=''; save(); render(); }
+  stopRing();
+};
+setInterval(()=>{
+  const d=new Date(), now=hm(d), day=d.toDateString();
+  alarms.forEach(a=>{
+    if(a.on && a.time===now && a.fired!==day && !ringing){ a.fired=day; showRing(a); save(); }
+  });
+}, 1000);
+gea.ready(); load();
+<\/script>` },
+
+  { id:'stopwatch', name:'Stopwatch', glyph:'⏱', version:'1.0.0',
+    desc:'Start, stop, lap, reset. Needs no permissions at all.',
+    perms:[],
+    html:`${BASE_CSS}
+<style>
+#t{font-family:ui-monospace,monospace;font-size:44px;color:#16213f;text-align:center;letter-spacing:.02em;margin:18px 0 6px}
+.sp{display:flex;gap:10px;justify-content:center;margin-top:12px}
+.lap{display:flex;justify-content:space-between;padding:9px 12px;border-radius:10px;border:1px solid rgba(110,135,190,.22);background:rgba(255,255,255,.45);margin-bottom:5px;font-family:ui-monospace,monospace;font-size:12px;color:#4a5a83}
+</style>
+<div class="mono" style="text-align:center;margin-top:10px">STOPWATCH</div>
+<div id="t">00:00.00</div>
+<div class="sp">
+  <button class="btn p" id="go">Start</button>
+  <button class="btn" id="lap">Lap</button>
+  <button class="btn" id="rs">Reset</button>
+</div>
+<div id="laps" style="margin-top:16px"></div>
+<script>
+const T=document.getElementById('t'), laps=document.getElementById('laps');
+let t0=0, acc=0, running=false, timer=null, list=[];
+function fmt(ms){
+  const cs=Math.floor(ms/10)%100, s=Math.floor(ms/1000)%60, m=Math.floor(ms/60000);
+  return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(cs).padStart(2,'0');
+}
+function now(){ return acc + (running ? performance.now()-t0 : 0); }
+function tick(){ T.textContent=fmt(now()); }
+function paint(){
+  laps.innerHTML='';
+  list.forEach((v,i)=>{
+    const d=document.createElement('div'); d.className='lap';
+    d.innerHTML='<span>Lap '+(list.length-i)+'</span><span>'+fmt(v)+'</span>';
+    laps.appendChild(d);
+  });
+}
+document.getElementById('go').onclick=()=>{
+  if(running){ acc=now(); running=false; clearInterval(timer); timer=null; document.getElementById('go').textContent='Start'; }
+  else { t0=performance.now(); running=true; if(timer) clearInterval(timer); timer=setInterval(tick,50); document.getElementById('go').textContent='Stop'; }
+};
+document.getElementById('lap').onclick=()=>{ if(!running) return; list.unshift(now()); paint(); };
+document.getElementById('rs').onclick=()=>{ running=false; clearInterval(timer); timer=null; acc=0; list=[]; T.textContent='00:00.00'; document.getElementById('go').textContent='Start'; paint(); };
+tick(); paint(); gea.ready();
+<\/script>` },
+
+  { id:'music', name:'Music', glyph:'♫', version:'1.0.0',
+    desc:'Plays audio from a URL or a file on this device. Keeps its playlist in this space.',
+    perms:['fs.list','fs.read','fs.write'],
+    html:`${BASE_CSS}
+<style>
+.np{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.art{width:62px;height:62px;border-radius:16px;display:grid;place-items:center;font-size:26px;flex:0 0 auto;
+  background:linear-gradient(140deg,rgba(47,143,232,.26),rgba(110,135,190,.2));color:#2f8fe8}
+.np b{display:block;font-size:15px;color:#16213f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50vw}
+.np small{font-size:12px;color:#7a88ab}
+.bar{display:flex;align-items:center;gap:8px;font-family:ui-monospace,monospace;font-size:10px;color:#7a88ab}
+.bar input{flex:1;padding:0;border:none;background:none;height:22px}
+input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;
+  background:rgba(110,135,190,.36);border:none;padding:0;width:100%}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+  background:#2f8fe8;border:none}
+.ctl{display:flex;justify-content:center;align-items:center;gap:22px;margin:10px 0}
+.ctl button{font-size:22px;color:#4a5a83;width:44px;height:44px;border-radius:50%}
+.ctl .big{width:58px;height:58px;border-radius:50%;background:#2f8fe8;color:#ffffff;font-size:24px;
+  display:grid;place-items:center}
+.tr{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;
+  border:1px solid rgba(110,135,190,.22);background:rgba(255,255,255,.45);margin-bottom:6px}
+.tr .n{flex:1;min-width:0;font-size:13.5px;color:#16213f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr .x{color:#7a88ab;font-size:15px;padding:4px 7px}
+.tr.on{border-color:rgba(47,143,232,.55);background:rgba(47,143,232,.06)}
+</style>
+<h2>Music</h2>
+<audio id="au" preload="metadata"></audio>
+<div class="np">
+  <div class="art" id="art">♪</div>
+  <div style="min-width:0"><b id="nowTitle">Nothing playing</b><br><small id="nowSub">Add a track below</small></div>
+</div>
+<div class="bar"><span id="cur">0:00</span><input id="seek" type="range" min="0" max="1000" value="0"><span id="dur">0:00</span></div>
+<div class="ctl">
+  <button id="prev" aria-label="Previous">⏮</button>
+  <button id="play" class="big" aria-label="Play">▶</button>
+  <button id="next" aria-label="Next">⏭</button>
+</div>
+<div class="bar"><span>VOL</span><input id="vol" type="range" min="0" max="100" value="100"></div>
+<div class="mono" style="margin:16px 0 8px">Playlist</div>
+<div id="pl"></div>
+<div style="display:flex;gap:8px;margin-top:10px">
+  <input id="url" placeholder="https://…/track.mp3" spellcheck="false" autocapitalize="off">
+  <button class="btn p" id="addUrl" style="flex:0 0 auto">Add</button>
+</div>
+<label class="btn" style="display:block;text-align:center;margin-top:8px">Choose a file from this device
+  <input id="file" type="file" accept="audio/*" style="display:none"></label>
+<div class="err" id="msg"></div>
+<script>
+const au=document.getElementById('au'), msg=document.getElementById('msg');
+const el=id=>document.getElementById(id);
+let tracks=[], cur=-1;
+function fmt(s){ if(!isFinite(s)||s<0) return '0:00'; const m=Math.floor(s/60), r=Math.floor(s%60);
+  return m+':'+String(r).padStart(2,'0'); }
+async function loadList(){
+  try{ const f=await gea.read('music.json'); const j=JSON.parse(f.content||'{}');
+    tracks=(Array.isArray(j.tracks)?j.tracks:[]).filter(t=>t&&t.url&&!/^blob:/.test(t.url)); }
+  catch(e){ tracks=[]; }
+  render();
+}
+async function saveList(){ try{ await gea.write('music.json', JSON.stringify({tracks})); }
+  catch(e){ msg.textContent=e.message; msg.className='err'; } }
+function render(){
+  const host=el('pl'); host.innerHTML='';
+  if(!tracks.length){ host.innerHTML='<div class="mono">empty playlist</div>'; return; }
+  tracks.forEach((t,i)=>{
+    const row=document.createElement('div'); row.className='tr'+(i===cur?' on':'');
+    const n=document.createElement('div'); n.className='n'; n.textContent=t.name||t.url;
+    const p=document.createElement('button'); p.className='x'; p.textContent='▶';
+    p.onclick=()=>play(i);
+    const x=document.createElement('button'); x.className='x'; x.textContent='✕';
+    x.onclick=()=>{ tracks.splice(i,1); if(i===cur){ au.pause(); cur=-1; } else if(i<cur){ cur--; }
+      saveList(); render(); };
+    row.appendChild(n); row.appendChild(p); row.appendChild(x); host.appendChild(row);
+  });
+}
+function play(i){
+  if(!tracks.length) return;
+  cur=i; au.src=tracks[i].url;
+  au.play().catch(e=>{ msg.textContent='cannot play: '+e.message; msg.className='err'; });
+  el('nowTitle').textContent=tracks[i].name||'track';
+  el('nowSub').textContent=(tracks[i].url||'').slice(0,70);
+  render();
+}
+function step(d){ if(!tracks.length) return; play((cur+d+tracks.length)%tracks.length); }
+el('play').onclick=()=>{ if(!tracks.length) return;
+  if(au.paused){ if(cur<0) play(0); else au.play().catch(()=>{}); } else au.pause(); };
+el('next').onclick=()=>step(1);
+el('prev').onclick=()=>step(-1);
+au.onplay=()=>el('play').textContent='⏸';
+au.onpause=()=>el('play').textContent='▶';
+au.onended=()=>step(1);
+au.ontimeupdate=()=>{ const d=au.duration||0;
+  if(d) el('seek').value=Math.round(au.currentTime/d*1000);
+  el('cur').textContent=fmt(au.currentTime); el('dur').textContent=fmt(d); };
+el('seek').oninput=()=>{ const d=au.duration||0; if(d) au.currentTime=(el('seek').value/1000)*d; };
+el('vol').oninput=()=>{ au.volume=el('vol').value/100; };
+el('addUrl').onclick=()=>{
+  const u=el('url').value.trim(); if(!u) return;
+  let name=u.split('/').pop().split('?')[0]||'track';
+  try{ name=decodeURIComponent(name); }catch(e){}
+  tracks.push({name:name, url:u}); el('url').value=''; saveList(); render();
+  msg.textContent='added '+name; msg.className='ok';
+};
+el('file').onchange=(ev)=>{
+  const f=ev.target.files&&ev.target.files[0]; if(!f) return;
+  tracks.push({name:f.name, url:URL.createObjectURL(f)});
+  render(); msg.textContent='playing '+f.name+' — this file lasts for this session only';
+  msg.className='ok'; play(tracks.length-1);
+};
+gea.ready(); loadList();
+<\/script>` },
+
+  { id:'video', name:'Video', glyph:'▶', version:'1.0.0',
+    desc:'Plays video from a URL or a file on this device. Keeps a recent list in this space.',
+    perms:['fs.list','fs.read','fs.write'],
+    html:`${BASE_CSS}
+<style>
+video{width:100%;border-radius:14px;background:#000;max-height:50vh;display:block}
+.vr{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;
+  border:1px solid rgba(110,135,190,.22);background:rgba(255,255,255,.45);margin-bottom:6px}
+.vr .n{flex:1;min-width:0;font-size:13.5px;color:#16213f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vr .x{color:#7a88ab;font-size:15px;padding:4px 7px}
+</style>
+<h2>Video</h2>
+<video id="v" controls playsinline></video>
+<div style="display:flex;gap:8px;margin-top:12px">
+  <input id="url" placeholder="https://…/video.mp4" spellcheck="false" autocapitalize="off">
+  <button class="btn p" id="go" style="flex:0 0 auto">Play</button>
+</div>
+<label class="btn" style="display:block;text-align:center;margin-top:8px">Choose a file from this device
+  <input id="file" type="file" accept="video/*" style="display:none"></label>
+<div class="err" id="msg"></div>
+<div class="mono" style="margin:16px 0 8px">Recent</div>
+<div id="rec"></div>
+<script>
+const v=document.getElementById('v'), msg=document.getElementById('msg');
+const el=id=>document.getElementById(id);
+let recent=[];
+async function loadRec(){ try{ const f=await gea.read('video.json');
+  recent=(JSON.parse(f.content||'{}').recent||[]).filter(r=>r&&r.url&&!/^blob:/.test(r.url)); }
+  catch(e){ recent=[]; } render(); }
+async function saveRec(){ try{ await gea.write('video.json', JSON.stringify({recent:recent.slice(0,12)})); }catch(e){} }
+function render(){
+  const host=el('rec'); host.innerHTML='';
+  if(!recent.length){ host.innerHTML='<div class="mono">nothing yet</div>'; return; }
+  recent.forEach((r,i)=>{
+    const row=document.createElement('div'); row.className='vr';
+    const n=document.createElement('div'); n.className='n'; n.textContent=r.name||r.url;
+    const p=document.createElement('button'); p.className='x'; p.textContent='▶'; p.onclick=()=>play(r.url,r.name);
+    const x=document.createElement('button'); x.className='x'; x.textContent='✕';
+    x.onclick=()=>{ recent.splice(i,1); saveRec(); render(); };
+    row.appendChild(n); row.appendChild(p); row.appendChild(x); host.appendChild(row);
+  });
+}
+function play(u,name){
+  v.src=u; v.play().catch(e=>{ msg.textContent='cannot play: '+e.message; msg.className='err'; });
+  recent=[{name:name||u, url:u}, ...recent.filter(r=>r.url!==u)].slice(0,12);
+  saveRec(); render();
+}
+el('go').onclick=()=>{
+  const u=el('url').value.trim(); if(!u) return;
+  let name=u.split('/').pop().split('?')[0]||'video';
+  try{ name=decodeURIComponent(name); }catch(e){}
+  el('url').value=''; play(u,name);
+};
+el('file').onchange=(ev)=>{
+  const f=ev.target.files&&ev.target.files[0]; if(!f) return;
+  play(URL.createObjectURL(f), f.name);
+  msg.textContent='playing '+f.name+' — this file lasts for this session only'; msg.className='ok';
+};
+gea.ready(); loadRec();
+<\/script>` },
+
+  { id:'agent', name:'Agent', glyph:'◉', version:'1.1.0', kind:'agent',
+    desc:'The host agent: status, store, audit — and a chat thread kept in this space.',
+    perms:['ai.chat'], html:'' },
+
+  { id:'remote', name:'Remote help', glyph:'⇄', version:'1.0.0', kind:'remote',
+    desc:'Share your screen with someone, or help them — peer to peer, no server.',
+    perms:[], html:'' },
+
+  { id:'system', name:'System', glyph:'▦', version:'0.1.0', kind:'sys',
+    desc:'CPU, memory, disk, temps and processes. Read-only, always.',
+    perms:['sys.read'], html:'' },
+
+  { id:'phone', name:'Phone', glyph:'▢', version:'0.1.0', kind:'phone',
+    desc:'Notifications, apps and mirror — no accessibility, on purpose.',
+    perms:['phone.notifications','phone.apps','phone.screen'], html:'' },
+
+  { id:'android', name:'Android', glyph:'◆', version:'0.1.0', kind:'android',
+    desc:'Launches Waydroid apps on the host.',
+    perms:['android.list','android.launch','android.surface'], html:'' },
+
+];
+
+const SPACES = [
+  { key:'work', name:'Work', accent:'#2f8fe8' },
+  { key:'personal', name:'Personal', accent:'#7a5cf0' },
+  { key:'lab', name:'Lab', accent:'#4a7cf0' },
+];
+
+const VERSION = '1.3';
+const BUILD = '2026-12-29';
+const LS = 'gea-android-v1';
+
+// Can this environment store anything at all? A sandboxed viewer cannot, and
+// silently losing a user's notes is worse than telling them up front.
+const CAN_STORE = (() => {
+  try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); return true; }
+  catch { return false; }
+})();
+let state = load() || {
+  space:'work', installed:{},
+  files:Object.fromEntries(SPACES.map(s => [s.key, {}])),
+  audit:[], key:'', recents:[], token:'',
+  // When served by the agent, talk to its origin. When hosted (GitHub Pages), the
+  // origin is the host, not the machine running the agent — so leave it unset and
+  // ask, rather than pointing at github.io and failing with a confusing 404.
+  agent: (location.protocol.startsWith('http') && !/\.github\.io$/.test(location.hostname))
+           ? location.origin
+           : (/\.github\.io$/.test(location.hostname) ? '' : 'http://127.0.0.1:8790'),
+  // The phone endpoint sits next door to the agent on the same host: the real
+  // Android app, or gea_phone_mock.py while the app does not exist yet.
+  phone: location.protocol.startsWith('http')
+    ? location.protocol + '//' + location.hostname + ':8791'
+    : 'http://127.0.0.1:8791',
+};
+// normalise: stored state can be older, or missing a space
+if (!state.files || typeof state.files !== 'object') state.files = {};
+SPACES.forEach(s => { if (!state.files[s.key]) state.files[s.key] = {}; });
+if (!state.installed || typeof state.installed !== 'object') state.installed = {};
+if (!Array.isArray(state.audit)) state.audit = [];
+if (!Array.isArray(state.recents)) state.recents = [];
+if (!state.space || !SPACES.some(s => s.key === state.space)) state.space = SPACES[0].key;
+if (!state.files.work['note.md']) state.files.work['note.md'] = '# Work\n\nStart here.';
+
+// localStorage can throw outright — file:// in some Android browsers, private
+// mode, blocked site data. Nothing may assume it works.
+function lsGet(k){ try{ return localStorage.getItem(k); }catch{ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); return true; }catch{ return false; } }
+function load(){ try{ const r=lsGet(LS); return r?JSON.parse(r):null; }catch{ return null; } }
+function save(){ lsSet(LS, JSON.stringify(state)); }
+const $ = (s) => document.querySelector(s);
+const space = () => SPACES.find(s => s.key === state.space) || SPACES[0];
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let toastT;
+function toast(m){ const t=$('#toast'); t.textContent=m; t.dataset.show='true';
+  clearTimeout(toastT); toastT=setTimeout(()=>t.dataset.show='false',2000); }
+
+function audit(kind, what, extra){
+  const now = new Date();
+  const t = now.toTimeString().slice(0,8);
+  const day = now.toDateString();
+  state.audit.unshift({t, day, kind, what, extra:extra||''});
+  state.audit = state.audit.slice(0,200);
+  save(); renderAudit();
+}
+
+/* ---- views --------------------------------------------------------------- */
+function show(view){
+  document.querySelectorAll('.view').forEach(v => v.dataset.on = 'false');
+  $('#'+view).dataset.on = 'true';
+  if (view !== 'v-app') closeApp();
+}
+
+/* ---- launcher ------------------------------------------------------------ */
+function renderGrid(){
+  $('#spaceName').textContent = space().name;
+  const g = $('#grid');
+  g.innerHTML = '';
+  APPS.forEach(app => {
+    const inst = !!state.installed[app.id];
+    const b = document.createElement('button');
+    b.className = 'tile';
+    b.innerHTML = `<span class="ic">${app.glyph}</span>
+      <b>${esc(app.name)}</b>
+      <small>${esc(app.desc)}</small>
+      <span class="state ${inst?'ok':''}" style="display:flex;align-items:center;justify-content:space-between">
+        <span>${inst ? 'installed · tap to open' : 'install · '+app.perms.length+' perms'}</span>
+        <span style="font-size:14px;line-height:1">›</span></span>`;
+    b.onclick = () => openApp(app.id);
+    g.appendChild(b);
+  });
+  renderRecents();
+}
+
+function setSpace(key){
+  const s = SPACES.find(x => x.key === key) || SPACES[0];
+  state.space = s.key; save();
+  document.documentElement.style.setProperty('--accent', s.accent);
+  audit('info', 'switched to ' + s.name);
+  show('v-home'); renderGrid(); renderNav();
+  toast('Now in ' + s.name);
+  const sd = document.getElementById('spaceDrop'); if (sd) sd.dataset.open = 'false';
+}
+
+function renderNav(){
+  const nav = $('#nav');
+  if (nav){
+    nav.innerHTML = '';
+    SPACES.forEach(s => {
+      const b = document.createElement('button');
+      b.setAttribute('aria-current', String(s.key === state.space));
+      b.innerHTML = `<span class="d" style="background:${s.key===state.space?s.accent:''}"></span>${s.name}`;
+      b.onclick = () => setSpace(s.key);
+      nav.appendChild(b);
+    });
+  }
+  const cn = document.getElementById('spaceChipName');
+  if (cn) cn.textContent = space().name;
+  const sd = document.getElementById('spaceDot');
+  if (sd) sd.style.background = space().accent;
+  document.documentElement.style.setProperty('--accent', space().accent);
+}
+
+/* ---- dock: pinned apps, always one tap away -------------------------------- */
+const DOCK = ['music', 'video', 'notes', 'files', 'clock', 'agent'];
+function renderDock(){
+  const d = $('#dock'); if (!d) return;
+  d.innerHTML = '';
+  const sb = document.createElement('button');
+  sb.className = 'dockstart'; sb.setAttribute('aria-label', 'Apps'); sb.title = 'Apps';
+  sb.textContent = '◈';
+  sb.onclick = () => { closeDrops(); openDrawer(); };
+  d.appendChild(sb);
+  const sp = document.createElement('span'); sp.className = 'dsep'; d.appendChild(sp);
+  DOCK.forEach(id => {
+    const app = APPS.find(a => a.id === id); if (!app) return;
+    const b = document.createElement('button');
+    b.setAttribute('aria-label', app.name);
+    b.title = app.name;
+    b.textContent = app.glyph;
+    b.onclick = () => { if (navigator.vibrate) navigator.vibrate(8); openApp(id); };
+    d.appendChild(b);
+  });
+}
+
+/* ---- status bar: clock and battery ---------------------------------------- */
+function tickStatus(){
+  const el = $('#sbClock'); if (!el) return;
+  const n = new Date();
+  el.textContent = n.toTimeString().slice(0, 5);
+}
+tickStatus();
+setInterval(tickStatus, 15000);
+
+(function battery(){
+  const el = $('#sbBatt'); if (!el) return;
+  if (!navigator.getBattery) { el.textContent = ''; return; }
+  navigator.getBattery().then(b => {
+    const upd = () => {
+      const pct = Math.round(b.level * 100);
+      el.textContent = pct + '%' + (b.charging ? ' ⚡' : '');
+      el.classList.toggle('low', pct <= 20 && !b.charging);
+    };
+    upd();
+    b.addEventListener('levelchange', upd);
+    b.addEventListener('chargingchange', upd);
+  }).catch(() => { el.textContent = ''; });
+})();
+
+/* ---- recents ------------------------------------------------------------- */
+function trackRecent(id){
+  state.recents = [id, ...state.recents.filter(x => x !== id)].slice(0, 6);
+  save();
+}
+
+function renderRecents(){
+  const wrap = $('#recentsWrap'), host = $('#recents');
+  const ids = (state.recents || []).filter(id => APPS.some(a => a.id === id));
+  if (!ids.length) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  host.innerHTML = '';
+  ids.forEach(id => {
+    const app = APPS.find(a => a.id === id);
+    const b = document.createElement('button');
+    b.style.cssText = 'flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px;' +
+      'padding:10px 12px;border-radius:14px;border:1px solid var(--line);' +
+      'background:rgba(255,255,255,.5);min-width:74px';
+    b.innerHTML = `<span style="width:30px;height:30px;border-radius:10px;display:grid;place-items:center;
+        font-size:15px;background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--accent)">${app.glyph}</span>
+      <span style="font-size:11px;color:var(--mid)">${esc(app.name)}</span>`;
+    b.onclick = () => openApp(app.id);
+    host.appendChild(b);
+  });
+}
+
+/* ---- app drawer ---------------------------------------------------------- */
+function openDrawer(){
+  $('#drawerFilter').value = '';
+  renderDrawer('');
+  $('#drawerScrim').dataset.open = 'true';
+  setTimeout(() => $('#drawerFilter').focus(), 80);
+}
+
+function renderDrawer(q){
+  const needle = q.trim().toLowerCase();
+  const list = APPS
+    .filter(a => !needle || a.name.toLowerCase().includes(needle) || a.desc.toLowerCase().includes(needle))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const host = $('#drawerGrid');
+  host.innerHTML = list.length ? '' : '<div class="mono" style="grid-column:1/-1;padding:10px">No apps match.</div>';
+  list.forEach(app => {
+    const inst = !!state.installed[app.id];
+    const b = document.createElement('button');
+    b.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:7px;padding:13px 6px;' +
+      'border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.5);min-height:92px';
+    b.innerHTML = `<span style="width:34px;height:34px;border-radius:11px;display:grid;place-items:center;
+        font-size:16px;background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent)">${app.glyph}</span>
+      <span style="font-size:11.5px;color:var(--hi);text-align:center;line-height:1.2">${esc(app.name)}</span>
+      ${inst ? '' : '<span style="font-family:var(--mono);font-size:7.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--amber)">install</span>'}`;
+    b.onclick = () => { $('#drawerScrim').dataset.open = 'false'; openApp(app.id); };
+    host.appendChild(b);
+  });
+}
+
+/* ---- search -------------------------------------------------------------- */
+function openSearch(){
+  $('#searchInput').value = '';
+  $('#searchOut').innerHTML = '<div class="mono">Type to search apps and files in this space.</div>';
+  show('v-search');
+  setTimeout(() => $('#searchInput').focus(), 80);
+}
+
+function runSearch(q){
+  const needle = q.trim().toLowerCase();
+  const out = $('#searchOut');
+  if (!needle) { out.innerHTML = '<div class="mono">Type to search apps and files in this space.</div>'; return; }
+
+  const apps = APPS.filter(a =>
+    a.name.toLowerCase().includes(needle) || a.desc.toLowerCase().includes(needle));
+  const files = Object.keys(state.files[state.space] || {})
+    .filter(n => n.toLowerCase().includes(needle));
+
+  let html = '';
+  if (apps.length) {
+    html += '<div class="mono" style="margin-bottom:8px">Apps</div>';
+    html += apps.map(a => `
+      <div class="row" data-app="${esc(a.id)}" style="cursor:pointer">
+        <div class="n"><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></div>
+        <span style="color:var(--accent);font-size:16px">›</span>
+      </div>`).join('');
+  }
+  if (files.length) {
+    html += '<div class="mono" style="margin:16px 0 8px">Files in ' + esc(space().name) + '</div>';
+    html += files.map(n => `
+      <div class="row" data-file="${esc(n)}" style="cursor:pointer">
+        <div class="n"><b>${esc(n)}</b><small>${(state.files[state.space][n]||'').length} bytes</small></div>
+        <span style="color:var(--accent);font-size:16px">›</span>
+      </div>`).join('');
+  }
+  if (!html) html = `<div class="mono">Nothing matches “${esc(q)}”.</div>`;
+  out.innerHTML = html;
+
+  out.querySelectorAll('[data-app]').forEach(el => el.onclick = () => openApp(el.dataset.app));
+  out.querySelectorAll('[data-file]').forEach(el => el.onclick = () => previewFile(el.dataset.file));
+}
+
+/* a quick file preview, reachable from search and from Files */
+function previewFile(name){
+  const content = state.files[state.space][name] || '';
+  $('#appTitle').textContent = name;
+  $('#appBadge').textContent = 'preview';
+  $('#appBody').innerHTML = `<div style="padding:16px;height:100%;overflow-y:auto">
+      <div class="mono" style="margin-bottom:10px">${esc(space().name)} · ${content.length} bytes</div>
+      <pre style="white-space:pre-wrap;font-family:var(--mono);font-size:12.5px;line-height:1.7;color:var(--mid)">${esc(content)}</pre>
+    </div>`;
+  show('v-app');
+}
+
+/* ---- install ------------------------------------------------------------- */
+let pending = null;
+function promptInstall(app){
+  pending = app;
+  $('#instTitle').textContent = 'Install ' + app.name;
+  $('#instDesc').textContent = app.desc;
+  $('#instPerms').innerHTML = app.perms.length ? app.perms.map(p => `
+    <div class="perm"><span class="k">${esc(p)}</span><span class="w">${esc(PERM[p]||'Declared permission')}</span></div>`
+  ).join('') : `<div class="perm"><span class="k">none</span>
+    <span class="w">This app requests no permissions.</span></div>`;
+  $('#installScrim').dataset.open = 'true';
+}
+$('#instCancel').onclick = () => { $('#installScrim').dataset.open='false'; pending=null; };
+$('#instGo').onclick = () => {
+  if (!pending) return;
+  state.installed[pending.id] = { version:pending.version, grants:[...pending.perms] };
+  save(); audit('ok', 'installed ' + pending.id, pending.perms.join(', ') || 'none');
+  $('#installScrim').dataset.open = 'false';
+  const id = pending.id; pending = null;
+  renderGrid(); openApp(id);
+};
+
+
+/* ---------------------------------------------------------------------------
+   PHONE PANEL
+   A dashboard for the phone this shell is running on — not a remote controller.
+
+   Three capabilities, and deliberately no fourth:
+     notifications  read + dismiss          NotificationListenerService
+     apps           list + launch           explicit intents
+     screen         mirror, consent/session MediaProjection
+
+   No accessibility service. That is the capability that could read a banking
+   app and inject taps; it is also the one Android 16, 17 and Play policy are
+   actively closing. Nothing here depends on it.
+   ------------------------------------------------------------------------- */
+const phoneURL = (p) => (state.phone||'').replace(/\/+$/,'') + p;
+
+async function phoneGet(p){
+  const r = await fetch(phoneURL(p), {cache:'no-store'});
+  const j = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(j.error || ('phone HTTP ' + r.status));
+  return j;
+}
+async function phonePost(p, body){
+  const r = await fetch(phoneURL(p), {method:'POST',
+    headers:{'Content-Type':'application/json'}, body:JSON.stringify(body||{})});
+  const j = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(j.error || ('phone HTTP ' + r.status));
+  return j;
+}
+
+let phoneTab = 'notifs';
+let mirrorTimer = null;
+
+function openPhone(app){
+  $('#appTitle').textContent = app.name;
+  $('#appBadge').textContent = 'dashboard';
+  renderPhone();
+  show('v-app');
+  audit('info', 'opened Phone panel', state.phone);
+}
+
+function phoneTabs(){
+  const t = [['notifs','Notifications'],['apps','Apps'],['mirror','Mirror']];
+  return `<div style="display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line)">
+    ${t.map(([k,l]) => `<button data-tab="${k}" style="flex:1;padding:9px 6px;border-radius:10px;
+      border:1px solid ${k===phoneTab?'var(--accent)':'var(--line2)'};
+      color:${k===phoneTab?'var(--accent)':'var(--muted)'};
+      font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase">${l}</button>`).join('')}
+  </div>`;
+}
+
+async function renderPhone(){
+  if (mirrorTimer) { clearInterval(mirrorTimer); mirrorTimer = null; }
+  const body = $('#appBody');
+  body.innerHTML = `<div style="display:flex;flex-direction:column;height:100%">
+      <div id="pStatus" style="padding:10px 14px;border-bottom:1px solid var(--line);
+           font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;
+           color:var(--muted)">connecting…</div>
+      ${phoneTabs()}
+      <div id="pBody" style="flex:1;min-height:0;overflow-y:auto;padding:12px 14px"></div>
+    </div>`;
+
+  body.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
+    phoneTab = b.dataset.tab; renderPhone();
+  }));
+
+  const st = body.querySelector('#pStatus');
+  try {
+    const s = await phoneGet('/api/phone/status');
+    const perm = s.permissions || {};
+    st.innerHTML = `${esc(s.model)} · android ${esc(s.android)} ·
+      <span style="color:${s.battery > 20 ? 'var(--mint)' : 'var(--danger)'}">${s.battery}%</span>
+      ${s.charging ? '· charging' : ''}
+      ${s.mock ? '<br><span style="color:var(--amber)">SIMULATED DEVICE — no phone attached</span>' : ''}`;
+
+    if (phoneTab === 'notifs') await renderNotifs(body.querySelector('#pBody'), perm);
+    if (phoneTab === 'apps')   await renderApps(body.querySelector('#pBody'), perm);
+    if (phoneTab === 'mirror') await renderMirror(body.querySelector('#pBody'), perm);
+  } catch (e) {
+    st.innerHTML = `<span style="color:var(--danger)">phone endpoint unreachable</span> — ${esc(state.phone)}`;
+    body.querySelector('#pBody').innerHTML = `<div class="mono" style="line-height:1.8">
+      Start the endpoint, or set its address in Settings.<br><br>
+      Mock: python3 gea_phone_mock.py --port 8791</div>`;
+    audit('deny', 'phone unreachable', String(e.message));
+  }
+}
+
+async function renderNotifs(host, perm){
+  if (!perm.notifications) {
+    host.innerHTML = `<div class="warn">Notification access was not granted on the phone.
+      Grant it in Android Settings → Notifications → Device &amp; app notifications.</div>`;
+    return;
+  }
+  const r = await phoneGet('/api/phone/notifications');
+  if (!r.items.length) { host.innerHTML = '<div class="mono">No notifications.</div>'; return; }
+  host.innerHTML = r.items.map(n => `
+    <div class="row" style="align-items:flex-start">
+      <div class="n">
+        <b>${esc(n.title)} <span style="color:var(--muted);font-weight:400;font-size:12px">· ${esc(n.app)}</span></b>
+        <small style="font-family:var(--font);font-size:12.5px;color:var(--mid);display:block;margin-top:2px">${esc(n.text)}</small>
+      </div>
+      <span class="mono" style="font-size:9px;padding-top:2px">${esc(n.time)}</span>
+      <button class="go" data-dismiss="${esc(n.id)}" style="min-width:0;padding:7px 11px">✕</button>
+    </div>`).join('');
+  host.querySelectorAll('[data-dismiss]').forEach(b => b.addEventListener('click', async () => {
+    try { await phonePost('/api/phone/dismiss', {id: b.dataset.dismiss});
+          audit('ok', 'dismissed notification', b.dataset.dismiss); renderPhone(); }
+    catch (e) { toast(String(e.message)); audit('deny','dismiss failed', String(e.message)); }
+  }));
+}
+
+async function renderApps(host, perm){
+  if (!perm.apps) {
+    host.innerHTML = `<div class="warn">Package access was not granted on the phone.</div>`;
+    return;
+  }
+  const r = await phoneGet('/api/phone/apps');
+  host.innerHTML = r.items.map(a => `
+    <div class="row">
+      <div class="n"><b>${esc(a.label)}</b><small>${esc(a.package)}</small></div>
+      <button class="go" data-launchapp="${esc(a.package)}">Open</button>
+    </div>`).join('');
+  host.querySelectorAll('[data-launchapp]').forEach(b => b.addEventListener('click', async () => {
+    try { await phonePost('/api/phone/launch', {package: b.dataset.launchapp});
+          audit('ok', 'launched on phone', b.dataset.launchapp); toast('Launched'); }
+    catch (e) { toast(String(e.message)); audit('deny','phone launch failed', String(e.message)); }
+  }));
+}
+
+async function renderMirror(host, perm){
+  if (!perm.screen) {
+    host.innerHTML = `<div class="warn">Screen capture was not granted.</div>`;
+    return;
+  }
+  host.innerHTML = `
+    <div style="display:flex;flex-direction:column;height:100%;min-height:0">
+      <div class="mono" style="line-height:1.6;margin-bottom:10px">
+        Screen mirroring asks for consent every session — that is the platform's rule,
+        and it is not something this app can or should bypass.
+      </div>
+      <button class="btn p" id="mStart">Start mirroring</button>
+      <div id="mView" style="flex:1;min-height:0;margin-top:10px;display:none;
+           background:#000;border-radius:12px;overflow:hidden;display:none;place-items:center">
+        <img id="mImg" style="max-width:100%;max-height:100%;object-fit:contain">
+      </div>
+      <button class="btn" id="mStop" style="display:none;margin-top:10px">Stop</button>
+    </div>`;
+
+  const view = host.querySelector('#mView');
+  const img = host.querySelector('#mImg');
+  const startBtn = host.querySelector('#mStart');
+  const stopBtn = host.querySelector('#mStop');
+
+  startBtn.onclick = async () => {
+    startBtn.disabled = true; startBtn.textContent = 'asking…';
+    try {
+      const r = await phonePost('/api/phone/mirror/start');
+      audit('ok', 'mirror started', r.note || 'consent given');
+      view.style.display = 'grid';
+      stopBtn.style.display = 'block';
+      startBtn.style.display = 'none';
+      const tick = async () => {
+        try {
+          const res = await fetch(phoneURL('/api/phone/mirror/frame?t=' + Date.now()), {cache:'no-store'});
+          if (!res.ok) return;
+          const url = URL.createObjectURL(await res.blob());
+          const prev = img.src;
+          img.onload = () => { if (prev.startsWith('blob:')) URL.revokeObjectURL(prev); };
+          img.src = url;
+        } catch {}
+      };
+      tick();
+      mirrorTimer = setInterval(tick, 900);
+    } catch (e) {
+      toast(String(e.message)); audit('deny', 'mirror refused', String(e.message));
+      startBtn.disabled = false; startBtn.textContent = 'Start mirroring';
+    }
+  };
+  stopBtn.onclick = async () => {
+    if (mirrorTimer) { clearInterval(mirrorTimer); mirrorTimer = null; }
+    try { await phonePost('/api/phone/mirror/stop'); } catch {}
+    audit('info', 'mirror stopped');
+    renderPhone();
+  };
+}
+
+/* ---- opening an app ------------------------------------------------------ */
+let activeFrame = null, surfaceTimer = null;
+
+function closeApp(){
+  if (surfaceTimer) { clearInterval(surfaceTimer); surfaceTimer = null; }
+  if (typeof sysTimer !== 'undefined' && sysTimer) { clearInterval(sysTimer); sysTimer = null; }
+  if (typeof mirrorTimer !== 'undefined' && mirrorTimer) { clearInterval(mirrorTimer); mirrorTimer = null; }
+  if (activeFrame) { frames.delete(activeFrame); activeFrame = null; }
+  $('#appBody').innerHTML = '';
+}
+
+function openApp(id){
+  const app = APPS.find(a => a.id === id);
+  if (!app) return;
+  if (!state.installed[id]) return promptInstall(app);
+  trackRecent(id);
+  if (app.kind === 'android') return openAndroidView();
+  if (app.kind === 'phone')   return openPhone(app);
+  if (app.kind === 'sys')     return openSystem(app);
+  if (app.kind === 'agent')   return openAgent(app);
+  if (app.kind === 'remote')  return openRemote(app);
+
+  $('#appTitle').textContent = app.name;
+  $('#appBadge').textContent = 'null origin';
+  const body = $('#appBody');
+  body.innerHTML = '';
+  const f = document.createElement('iframe');
+  f.setAttribute('sandbox', 'allow-scripts allow-modals');   // null origin; allow-modals so confirm() works
+  f.setAttribute('title', app.name);
+  f.srcdoc = SDK + app.html;
+  const meta = { appId:id };
+  frames.set(f, meta);
+  f.addEventListener('load', () => {});
+  body.appendChild(f);
+  activeFrame = f;
+
+  window.addEventListener('message', function handler(ev){
+    if (ev.source !== f.contentWindow) return;
+    broker(ev, f, meta);
+  });
+
+  show('v-app');
+  audit('info', 'opened ' + app.name, state.space);
+}
+
+/* ---- broker: same rules as the desktop shell ----------------------------- */
+const frames = new Map();
+
+function safePath(p){
+  if (typeof p !== 'string') return null;
+  const n = p.trim();
+  if (!n || n.length > 120) return null;
+  if (n.includes('..') || n.startsWith('/') || n.includes('\\') || n.includes('\0')) return null;
+  if (!/^[\w.\- ]+$/.test(n)) return null;
+  return n;
+}
+
+async function broker(e, frame, meta){
+  const d = e.data;
+  if (!d || !d.__gea || d.type !== 'rpc') return;
+  const app = APPS.find(a => a.id === meta.appId);
+  const grants = (state.installed[meta.appId] || {}).grants || [];
+  const deny = (why) => {
+    audit('deny', `${meta.appId} → ${d.method} refused`, why);
+    frame.contentWindow.postMessage({__gea:1,type:'res',id:d.id,error:why},'*');
+  };
+  const ok = (r) => frame.contentWindow.postMessage({__gea:1,type:'res',id:d.id,result:r},'*');
+
+  if (!state.installed[meta.appId]) return deny('app is not installed');
+  if (d.method !== 'app.info' && !grants.includes(d.method))
+    return deny(`permission "${d.method}" was not granted at install`);
+
+  const args = d.args || [];
+  try {
+    switch (d.method) {
+      case 'app.info': return ok({ id:app.id, name:app.name, version:app.version, space:state.space });
+      case 'fs.list': {
+        if (state.hostStore) {
+          try {
+            const r = await hostFs('list', state.space);
+            audit('ok', `${app.id} → fs.list`, `${r.items.length} files on host`);
+            return ok({items: r.items, space:state.space, backend:'host'});
+          } catch (e) { return deny('host store: ' + e.message); }
+        }
+        const files = state.files[state.space] || {};
+        const items = Object.keys(files).map(n => ({name:n, size:files[n].length}));
+        audit('ok', `${app.id} → fs.list`, `${items.length} files`);
+        return ok({items, space:state.space, backend:'browser'});
+      }
+      case 'fs.read': {
+        const n = safePath(args[0]); if (!n) return deny('path rejected');
+        if (state.hostStore) {
+          try {
+            const r = await hostFs('read', state.space, n);
+            audit('ok', `${app.id} → fs.read ${n}`, 'host');
+            return ok({name:n, content:r.content, backend:'host'});
+          } catch (e) { return deny(e.message === 'no such file' ? ('no such file: ' + n) : ('host store: ' + e.message)); }
+        }
+        const files = state.files[state.space] || {};
+        if (!(n in files)) return deny('no such file: ' + n);
+        audit('ok', `${app.id} → fs.read ${n}`);
+        return ok({name:n, content:files[n]});
+      }
+      case 'fs.write': {
+        const n = safePath(args[0]); if (!n) return deny('path rejected');
+        const c = String(args[1] ?? '');
+        if (c.length > 200000) return deny('content too large');
+        if (state.hostStore) {
+          try {
+            const r = await hostFs('write', state.space, n, c);
+            audit('ok', `${app.id} → fs.write ${n}`, c.length + ' bytes (host)');
+            return ok({name:n, bytes:r.bytes, backend:'host'});
+          } catch (e) { return deny('host store: ' + e.message); }
+        }
+        state.files[state.space][n] = c; save();
+        audit('ok', `${app.id} → fs.write ${n}`, c.length + ' bytes');
+        return ok({name:n, bytes:c.length});
+      }
+      case 'fs.delete': {
+        const n = safePath(args[0]); if (!n) return deny('path rejected');
+        if (state.hostStore) {
+          try {
+            await hostFs('delete', state.space, n);
+            audit('ok', `${app.id} → fs.delete ${n}`, 'removed (host)');
+            return ok({ deleted: n, backend:'host' });
+          } catch (e) { return deny(e.message === 'no such file' ? ('no such file: ' + n) : ('host store: ' + e.message)); }
+        }
+        const files = state.files[state.space] || {};
+        if (!(n in files)) return deny('no such file: ' + n);
+        delete state.files[state.space][n]; save();
+        audit('ok', `${app.id} → fs.delete ${n}`, 'removed');
+        return ok({ deleted: n });
+      }
+      case 'ai.chat': {
+        if (!state.key) return deny('no API key — add one in Settings');
+        const msgs = Array.isArray(args[0]) ? args[0] : [];
+        if (!msgs.length) return deny('no messages');
+        audit('ok', `${app.id} → ai.chat`, msgs.length + ' messages');
+        const base = 'https://generativelanguage.googleapis.com/v1beta/openai';
+        const r = await fetch(base + '/chat/completions', {
+          method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.key},
+          body: JSON.stringify({model:'gemini-2.5-flash', temperature:0.4, messages:msgs}),
+        });
+        if (!r.ok) return deny('provider HTTP ' + r.status);
+        const j = await r.json();
+        return ok({text: j.choices?.[0]?.message?.content || ''});
+      }
+      case 'ui.notify': {
+        const t = String(args[0] ?? '').slice(0,140);
+        audit('ok', `${app.id} → ui.notify`, t); toast(t);
+        return ok({shown:true});
+      }
+      default: return deny(`unknown method "${d.method}"`);
+    }
+  } catch (err) {
+    return deny(String(err && err.message || err));
+  }
+}
+
+/* ---- android subsystem --------------------------------------------------- */
+/* ---- auth: every agent call carries the token, and a 401 asks to pair ---- */
+function authHeaders(extra){
+  const h = Object.assign({}, extra || {});
+  if (state.token) h['Authorization'] = 'Bearer ' + state.token;
+  return h;
+}
+
+let pairingResolver = null;
+
+function askPair(){
+  return new Promise((resolve) => {
+    pairingResolver = resolve;
+    $('#pairCode').value = '';
+    $('#pairMsg').textContent = '';
+    $('#pairScrim').dataset.open = 'true';
+    setTimeout(() => $('#pairCode').focus(), 90);
+  });
+}
+
+function closePair(ok){
+  $('#pairScrim').dataset.open = 'false';
+  if (pairingResolver) { const r = pairingResolver; pairingResolver = null; r(ok); }
+}
+
+async function submitPair(){
+  const code = ($('#pairCode').value || '').trim().toUpperCase();
+  if (!code) { $('#pairMsg').textContent = 'Enter the code shown on the host.'; return; }
+  $('#pairMsg').textContent = 'Checking…';
+  try {
+    const r = await fetch(agentURL('/api/pair'), {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({code})
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 200 && j.token) {
+      state.token = j.token; save();
+      audit('ok', 'paired with host', state.agent);
+      $('#pairMsg').textContent = '';
+      closePair(true);
+      toast('Paired');
+      probeHost();
+    } else if (r.status === 410) {
+      $('#pairMsg').textContent = 'Pairing has closed. Restart the agent for a new code.';
+    } else if (r.status === 403) {
+      $('#pairMsg').textContent = 'Wrong code.';
+    } else {
+      $('#pairMsg').textContent = (j.error || ('HTTP ' + r.status));
+    }
+  } catch (e) {
+    $('#pairMsg').textContent = 'Could not reach the agent at ' + state.agent;
+  }
+}
+
+/* one fetch helper: adds the token, and on 401 asks to pair once, then retries */
+async function agentFetch(path, opts){
+  opts = opts || {};
+  opts.headers = authHeaders(opts.headers);
+  let r = await fetch(agentURL(path), opts);
+  if (r.status === 401) {
+    const ok = await askPair();
+    if (!ok) return r;
+    opts.headers = authHeaders(opts.headers);
+    r = await fetch(agentURL(path), opts);
+  }
+  return r;
+}
+
+const agentURL = (p) => (state.agent||'').replace(/\/+$/,'') + p;
+
+async function agentGet(p){
+  const r = await fetch(agentURL(p), {cache:'no-store'});
+  if (!r.ok) throw new Error('agent HTTP ' + r.status);
+  return r.json();
+}
+async function agentPost(p, body){
+  const r = await fetch(agentURL(p), {method:'POST',
+    headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})});
+  const j = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(j.error || ('agent HTTP ' + r.status));
+  return j;
+}
+
+/* ---- host store: real files on the machine, not localStorage ---------------
+   v0.8. When the agent answers /api/spaces the broker's fs.* calls go there,
+   so a file written on the phone is the same file on the desktop. When it
+   does not, everything falls back to the browser store exactly as before. */
+async function hostFs(op, space, name, content){
+  let r;
+  if (op === 'list')  r = await agentFetch('/api/spaces/' + encodeURIComponent(space) + '/files', {cache:'no-store'});
+  else if (op === 'read')   r = await agentFetch('/api/spaces/' + encodeURIComponent(space) + '/files/' + encodeURIComponent(name), {cache:'no-store'});
+  else if (op === 'write')  r = await agentFetch('/api/spaces/' + encodeURIComponent(space) + '/files/' + encodeURIComponent(name),
+                              {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({content})});
+  else if (op === 'delete') r = await agentFetch('/api/spaces/' + encodeURIComponent(space) + '/delete',
+                              {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name})});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('host HTTP ' + r.status));
+  return j;
+}
+
+async function probeHostStore(){
+  try {
+    const r = await agentFetch('/api/spaces', {cache:'no-store'});
+    state.hostStore = r.ok;
+  } catch (e) { state.hostStore = false; }
+  return state.hostStore;
+}
+
+function openAndroidView(){
+  show('v-android');
+  refreshAndroid();
+}
+
+async function refreshAndroid(){
+  const st = $('#andStatus'), list = $('#andList');
+  try {
+    const s = await agentGet('/api/status');
+    setAgentDot(true);
+    st.innerHTML = `session <b style="color:${s.wayland?'var(--mint)':'var(--danger)'}">${esc(s.session)}</b>
+      · binder <b style="color:${s.binder?'var(--mint)':'var(--danger)'}">${s.binder?'yes':'no'}</b>
+      · waydroid <b style="color:${s.waydroid_running?'var(--mint)':'var(--amber)'}">${s.waydroid_running?'running':'stopped'}</b>
+      ${s.simulated ? '<br><span style="color:var(--amber)">SIMULATED — synthetic apps and frames</span>' : ''}`;
+
+    const r = await agentGet('/api/apps');
+    list.innerHTML = r.apps.length ? r.apps.map(a => `
+      <div class="row">
+        <div class="n"><b>${esc(a.name)}</b><small>${esc(a.package)}</small></div>
+        <button class="go" data-pkg="${esc(a.package)}" data-nm="${esc(a.name)}">Open</button>
+      </div>`).join('') : '<div class="mono">no packages</div>';
+
+    list.querySelectorAll('[data-pkg]').forEach(b => b.addEventListener('click', async () => {
+      const pkg = b.dataset.pkg, nm = b.dataset.nm;
+      b.textContent = '…'; b.disabled = true;
+      try { await agentPost('/api/launch', {package:pkg}); audit('ok','android launch '+pkg, nm);
+            openSurface(pkg, nm); }
+      catch(e){ audit('deny','android launch failed', String(e.message));
+                toast(String(e.message)); }
+      finally { b.textContent = 'Open'; b.disabled = false; }
+    }));
+  } catch (e) {
+    setAgentDot(false);
+    st.innerHTML = `<span style="color:var(--danger)">Agent unreachable</span> — ${esc(state.agent)}`;
+    list.innerHTML = `<div class="mono" style="line-height:1.7">
+      Start it on the host:<br>python3 gea_agent.py --host 0.0.0.0 --port 8790<br><br>
+      Then set that address in Settings.</div>`;
+    audit('deny', 'agent unreachable', String(e.message));
+  }
+}
+
+function openSurface(pkg, name){
+  if (surfaceTimer) clearInterval(surfaceTimer);
+  $('#appTitle').textContent = name;
+  $('#appBadge').textContent = 'surface';
+  const body = $('#appBody');
+  body.innerHTML = `
+    <div class="surface">
+      <div class="meta"><span id="fps">polling</span><span style="margin-left:auto">${esc(pkg)}</span></div>
+      <div class="stage2"><img id="fimg" alt="android surface"></div>
+    </div>`;
+  const img = body.querySelector('#fimg'), fps = body.querySelector('#fps');
+  let n = 0, t0 = Date.now();
+  async function frame(){
+    try {
+      const r = await fetch(agentURL('/api/frame?t='+Date.now()), {cache:'no-store'});
+      if (!r.ok) throw new Error('HTTP '+r.status);
+      const url = URL.createObjectURL(await r.blob());
+      const prev = img.src;
+      img.onload = () => { if (prev.startsWith('blob:')) URL.revokeObjectURL(prev); };
+      img.src = url; n++;
+      fps.textContent = (n/((Date.now()-t0)/1000)).toFixed(1) + ' fps · screenshot poll';
+      fps.style.color = 'var(--mint)';
+    } catch { fps.textContent = 'no frames'; fps.style.color = 'var(--danger)'; }
+  }
+  frame();
+  surfaceTimer = setInterval(frame, 900);
+  show('v-app');
+  audit('info','android surface', pkg);
+}
+
+function setAgentDot(on){
+  const d = $('#agentDot');
+  d.className = 'dot ' + (on ? 'on' : 'off');
+}
+
+/* ---------------------------------------------------------------------------
+   AGENT — inside Gea, no host server
+   The agent is an AI actor scoped to the current space. It can read the
+   space's files; a write is a PROPOSAL that you approve or deny. Acting is
+   off by default, and every action is recorded in the audit log.
+   --------------------------------------------------------------------------- */
+let agActing = false;
+let agMsgs = [];
+
+function agKey(){ return 'gea.agentchat.' + state.space; }
+
+async function callModel(msgs){
+  if (!state.key) throw new Error('no API key — add one in Settings');
+  const base = 'https://generativelanguage.googleapis.com/v1beta/openai';
+  const r = await fetch(base + '/chat/completions', {
+    method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.key},
+    body: JSON.stringify({model:'gemini-2.5-flash', temperature:0.4, messages:msgs}),
+  });
+  if (!r.ok) throw new Error('provider HTTP ' + r.status);
+  const j = await r.json();
+  return j.choices?.[0]?.message?.content || '';
+}
+
+function agentSysPrompt(){
+  const f = '\u0060\u0060\u0060';
+  return 'You are the Gea agent — the AI actor inside the "' + space().name + '" space of Gea.\n' +
+    'You can use tools on this space\'s files. To call a tool, reply with one fenced block:\n\n' +
+    f + 'act\n{"tool":"list_files"}\n' + f + '\n' +
+    f + 'act\n{"tool":"read_file","path":"note.md"}\n' + f + '\n' +
+    f + 'act\n{"tool":"write_file","path":"note.md","content":"..."}\n' + f + '\n\n' +
+    'One act block per reply. write_file is a proposal — the user approves or denies it.\n' +
+    'After a tool runs you get a message starting "TOOL RESULT:". Keep answers short.';
+}
+
+/* Models often put raw newlines inside a JSON string — JSON.parse rejects
+   that. Escape them only inside string literals, then parse. */
+function actJson(txt){
+  try { return JSON.parse(txt); } catch (e) {}
+  let out = '', inStr = false, esc = false;
+  for (let i = 0; i < txt.length; i++) {
+    const ch = txt[i];
+    if (inStr) {
+      if (esc) { esc = false; out += ch; }
+      else if (ch === '\\') { esc = true; out += ch; }
+      else if (ch === '"') { inStr = false; out += ch; }
+      else if (ch === '\n') out += '\\n';
+      else if (ch === '\r') { /* drop */ }
+      else if (ch === '\t') out += '\\t';
+      else out += ch;
+    } else {
+      if (ch === '"') inStr = true;
+      out += ch;
+    }
+  }
+  try { return JSON.parse(out); } catch (e) { return null; }
+}
+
+function parseActs(text){
+  const out = [];
+  const re = /\u0060\u0060\u0060act\s*\n([\s\S]*?)\u0060\u0060\u0060/g;
+  let m;
+  while ((m = re.exec(text))) {
+    const j = actJson(m[1].trim());
+    if (j && j.tool) out.push(j);
+  }
+  return out;
+}
+
+async function openAgent(app){
+  $('#appTitle').textContent = app.name;
+  $('#appBadge').textContent = 'in-app';
+  $('#appBody').innerHTML = `<div id="agWrap" style="height:100%;overflow-y:auto;padding:14px">
+      <div class="mono" id="agStatus" style="margin-bottom:10px"></div>
+      <div style="display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.45);margin-bottom:14px">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13.5px;color:var(--hi);font-weight:600">Acting</div>
+          <div class="mono" style="font-size:9px;line-height:1.5">let the agent write files in this space — every write waits for your yes</div>
+        </div>
+        <button class="btn" id="agAct" style="flex:0 0 auto;min-height:0;padding:9px 14px;font-size:12.5px">Off</button>
+      </div>
+      <div class="mono" style="margin:0 0 8px">Chat</div>
+      <div id="agChat"></div>
+      <textarea id="agQ" rows="2" placeholder="ask the agent…" style="width:100%;margin-top:8px;padding:12px 14px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.7);color:var(--hi);font-size:14px"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn p" id="agSend" style="flex:1">Send</button>
+        <button class="btn" id="agNew" style="flex:0 0 auto">New</button>
+      </div>
+      <div class="mono" id="agChatMsg" style="margin-top:6px"></div>
+      <div class="mono" style="margin:16px 0 8px">Audit</div>
+      <div id="agAudit"></div>
+    </div>`;
+  show('v-app');
+  audit('info', 'opened Agent panel', 'in-app');
+  agentChatLoad();
+  renderAgentHead();
+  $('#agSend').onclick = agentChatSend;
+  $('#agNew').onclick = agentChatNew;
+  $('#agAct').onclick = () => { agActing = !agActing; renderAgentHead(); };
+  $('#agQ').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); agentChatSend(); } });
+}
+
+function renderAgentHead(){
+  const st = $('#agStatus'); if (!st) return;
+  st.innerHTML = 'Agent · in this browser · ' + (state.key ? 'model key set' : '<span style="color:var(--amber)">no API key — add one in Settings</span>');
+  const b = $('#agAct');
+  if (b) { b.textContent = agActing ? 'On' : 'Off'; b.className = 'btn' + (agActing ? ' p' : ''); }
+  renderAgentAudit();
+}
+
+function renderAgentAudit(){
+  const el = $('#agAudit'); if (!el) return;
+  const ev = (state.audit || []).slice(0, 12);
+  el.innerHTML = ev.map(e => `<div class="ev ${esc(e.kind || '')}"><span class="t">${esc(e.t || '')}</span> <span class="a">${esc(e.what || '')}</span>${e.extra ? `<div>${esc(e.extra)}</div>` : ''}</div>`).join('')
+    || '<div class="mono">no entries yet</div>';
+}
+
+const CHAT_EXT = {python:'py',py:'py',javascript:'js',js:'js',typescript:'ts',ts:'ts',html:'html',css:'css',json:'json',bash:'sh',sh:'sh',shell:'sh',sql:'sql',markdown:'md',md:'md',c:'c',cpp:'cpp',java:'java',go:'go',rust:'rs',rs:'rs',yaml:'yaml',yml:'yaml',xml:'xml',diff:'diff',text:'txt',txt:'txt'};
+function chatExt(l){ return CHAT_EXT[String(l||'').toLowerCase()] || 'txt'; }
+
+async function agentSaveFile(name, content){
+  state.files[state.space][name] = content; save(); return 'browser';
+}
+
+function agCodeBlock(lang, code, mi, bi){
+  const box = document.createElement('div');
+  box.style.cssText = 'margin-top:8px;border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:#ffffff';
+  const head = document.createElement('div');
+  head.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.45)';
+  const lg = document.createElement('span');
+  lg.className = 'mono'; lg.style.cssText = 'flex:1;font-size:9px'; lg.textContent = lang || 'text';
+  const cp = document.createElement('button'); cp.className = 'btn'; cp.textContent = 'Copy';
+  cp.style.cssText = 'padding:5px 9px;font-size:11px;min-height:0';
+  const sv = document.createElement('button'); sv.className = 'btn'; sv.textContent = 'Save .' + chatExt(lang);
+  sv.style.cssText = 'padding:5px 9px;font-size:11px;min-height:0';
+  const pre = document.createElement('pre');
+  pre.style.cssText = 'margin:0;padding:10px 11px;overflow-x:auto;font-family:var(--mono);font-size:12px;line-height:1.6;color:#16213f';
+  pre.textContent = code;
+  head.appendChild(lg); head.appendChild(cp); head.appendChild(sv);
+  cp.onclick = () => { if (navigator.clipboard) navigator.clipboard.writeText(code).then(()=>{ cp.textContent='Copied'; setTimeout(()=>cp.textContent='Copy',1200); }).catch(()=>{}); };
+  sv.onclick = async () => {
+    const name = 'code-' + (mi+1) + '-' + (bi+1) + '.' + chatExt(lang);
+    try { await agentSaveFile(name, code); sv.textContent = 'Saved ' + name; setTimeout(()=>sv.textContent='Save .'+chatExt(lang),1500); }
+    catch (e) { const m = $('#agChatMsg'); if (m) m.textContent = e.message; }
+  };
+  box.appendChild(head); box.appendChild(pre);
+  return box;
+}
+
+/* LCS line diff — for a proposal that overwrites an existing file */
+function lineDiff(oldText, newText){
+  const a = String(oldText).split('\n'), b = String(newText).split('\n');
+  const n = a.length, m = b.length;
+  const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--)
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const out = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { out.push({ t:' ', s: a[i] }); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { out.push({ t:'-', s: a[i] }); i++; }
+    else { out.push({ t:'+', s: b[j] }); j++; }
+  }
+  while (i < n) out.push({ t:'-', s: a[i++] });
+  while (j < m) out.push({ t:'+', s: b[j++] });
+  return out;
+}
+
+function agentChatRender(){
+  const host = $('#agChat'); if (!host) return;
+  host.innerHTML = '';
+  if (!agMsgs.length) { host.innerHTML = '<div class="mono">no messages yet — ask the agent something</div>'; return; }
+
+  agMsgs.forEach((m, mi) => {
+    if (m.role === 'tool') {
+      const d = document.createElement('div'); d.className = 'mono';
+      d.style.cssText = 'font-size:9px;line-height:1.6;padding:6px 10px;border-left:2px solid var(--line2);margin-bottom:8px;white-space:pre-wrap;word-break:break-word';
+      d.textContent = String(m.text || '');
+      host.appendChild(d); return;
+    }
+
+    if (m.role === 'proposal') {
+      const w = document.createElement('div');
+      w.style.cssText = 'border:1px solid rgba(47,143,232,.45);border-radius:12px;padding:11px 12px;margin-bottom:9px;background:rgba(255,255,255,.55)';
+      const old = (state.files[state.space] || {})[m.path];
+      const h = document.createElement('div'); h.className = 'mono';
+      h.textContent = 'PROPOSED WRITE · ' + m.path + (old === undefined ? ' · new file' : ' · overwrite');
+      w.appendChild(h);
+
+      if (old === undefined) {
+        const pre = document.createElement('pre');
+        pre.style.cssText = 'margin:8px 0 0;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:#fff;font-family:var(--mono);font-size:11.5px;line-height:1.55;color:#16213f;overflow-x:auto;white-space:pre-wrap';
+        pre.textContent = m.content;
+        w.appendChild(pre);
+      } else {
+        const lines = lineDiff(old, m.content);
+        const add = lines.filter(x => x.t === '+').length, rem = lines.filter(x => x.t === '-').length;
+        const sum = document.createElement('div'); sum.className = 'mono';
+        sum.style.cssText = 'font-size:9px;margin-top:6px';
+        sum.textContent = '+' + add + ' added · \u2212' + rem + ' removed';
+        w.appendChild(sum);
+        const box = document.createElement('div');
+        box.style.cssText = 'margin-top:6px;padding:5px 0;border-radius:9px;border:1px solid var(--line);background:#fff;font-family:var(--mono);font-size:11.5px;line-height:1.55;color:#16213f;overflow-x:auto;white-space:pre-wrap';
+        lines.forEach(l => {
+          const d = document.createElement('div');
+          d.style.cssText = 'padding:0 10px' +
+            (l.t === '+' ? ';background:rgba(47,143,232,.16)' : l.t === '-' ? ';background:rgba(208,69,58,.14)' : '');
+          d.textContent = l.t + ' ' + l.s;
+          box.appendChild(d);
+        });
+        w.appendChild(box);
+      }
+      if (m.status === 'pending') {
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:9px';
+        const ok = document.createElement('button'); ok.className = 'btn p'; ok.textContent = 'Approve';
+        ok.style.cssText = 'flex:1;min-height:0;padding:10px 12px;font-size:13px';
+        const no = document.createElement('button'); no.className = 'btn'; no.textContent = 'Deny';
+        no.style.cssText = 'flex:1;min-height:0;padding:10px 12px;font-size:13px';
+        ok.onclick = () => agentProposalAct(mi, true);
+        no.onclick = () => agentProposalAct(mi, false);
+        row.appendChild(ok); row.appendChild(no); w.appendChild(row);
+      } else {
+        const st2 = document.createElement('div'); st2.className = 'mono';
+        st2.textContent = m.status === 'approved' ? 'approved — written to ' + m.path : 'denied';
+        w.appendChild(st2);
+      }
+      host.appendChild(w); return;
+    }
+
+    const u = m.role === 'user';
+    const w = document.createElement('div');
+    w.style.cssText = 'border:1px solid ' + (u ? 'rgba(110,135,190,.3)' : 'var(--line)') +
+      ';border-radius:12px;padding:11px 12px;margin-bottom:9px;background:' + (u ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.4)');
+    const h = document.createElement('div'); h.className = 'mono'; h.textContent = u ? 'you' : 'agent';
+    w.appendChild(h);
+    const text = String(m.text || '');
+    const re = /\u0060\u0060\u0060([A-Za-z0-9_+#-]*)\n([\s\S]*?)\u0060\u0060\u0060/g;
+    let last = 0, mm, bi = 0;
+    while ((mm = re.exec(text))) {
+      if (mm.index > last) { const t = document.createElement('div'); t.style.cssText='white-space:pre-wrap;font-size:13.5px;margin-top:3px'; t.textContent = text.slice(last, mm.index); w.appendChild(t); }
+      w.appendChild(agCodeBlock(mm[1], mm[2], mi, bi++));
+      last = re.lastIndex;
+    }
+    if (last < text.length) { const t = document.createElement('div'); t.style.cssText='white-space:pre-wrap;font-size:13.5px;margin-top:3px'; t.textContent = text.slice(last); w.appendChild(t); }
+    host.appendChild(w);
+  });
+}
+
+function agentChatLoad(){
+  agMsgs = [];
+  try { agMsgs = JSON.parse(lsGet(agKey()) || '{}').messages || []; } catch (e) { agMsgs = []; }
+  agentChatRender();
+}
+
+function agentChatSave(){
+  lsSet(agKey(), JSON.stringify({ messages: agMsgs }));
+}
+
+async function agentChatSend(){
+  const q = $('#agQ'); if (!q) return;
+  const t = q.value.trim(); if (!t) return;
+  q.value = '';
+  const msgEl = $('#agChatMsg'); if (msgEl) msgEl.textContent = '';
+  agMsgs.push({ role:'user', text:t, ts:Date.now() });
+  agentChatRender(); agentChatSave();
+  await agentStep(0);
+}
+
+async function agentStep(depth){
+  if (depth > 4) { const m = $('#agChatMsg'); if (m) m.textContent = 'stopped — too many tool rounds'; return; }
+  const msgEl = $('#agChatMsg');
+  if (msgEl) msgEl.textContent = 'thinking…';
+  try {
+    const pl = [{ role:'system', content: agentSysPrompt() }];
+    agMsgs.filter(m => m.role === 'user' || m.role === 'assistant' || m.role === 'tool')
+      .slice(-10)
+      .forEach(m => pl.push({ role: m.role === 'tool' ? 'user' : m.role, content: m.text }));
+    const text = await callModel(pl);
+    agMsgs.push({ role:'assistant', text, ts:Date.now() });
+    agentChatRender(); agentChatSave();
+    if (msgEl) msgEl.textContent = '';
+
+    const acts = parseActs(text);
+    if (!acts.length) { audit('ok', 'agent chat', 'in-app'); return; }
+
+    let acted = false;
+    for (const act of acts) {
+      if (act.tool === 'list_files') {
+        const names = Object.keys(state.files[state.space] || {});
+        agMsgs.push({ role:'tool', text: 'TOOL RESULT: ' + (names.length ? names.join(', ') : '(no files)') });
+        acted = true;
+      } else if (act.tool === 'read_file') {
+        const c = (state.files[state.space] || {})[act.path];
+        agMsgs.push({ role:'tool', text: 'TOOL RESULT: ' + (c === undefined ? 'no such file: ' + act.path : String(c).slice(0, 4000)) });
+        acted = true;
+      } else if (act.tool === 'write_file') {
+        if (!agActing) {
+          agMsgs.push({ role:'tool', text: 'TOOL RESULT: refused — acting is off. Ask the user to switch Acting on.' });
+          acted = true;
+        } else {
+          agMsgs.push({ role:'proposal', path: String(act.path || 'agent.md'), content: String(act.content || ''), status:'pending', ts:Date.now() });
+          audit('info', 'agent proposed write', act.path);
+          agentChatRender(); agentChatSave();
+          return;
+        }
+      } else {
+        agMsgs.push({ role:'tool', text: 'TOOL RESULT: unknown tool ' + String(act.tool) });
+        acted = true;
+      }
+    }
+    agentChatRender(); agentChatSave();
+    if (acted) await agentStep(depth + 1);
+  } catch (e) {
+    if (msgEl) msgEl.textContent = e.message;
+  }
+}
+
+function agentProposalAct(i, ok){
+  const m = agMsgs[i]; if (!m || m.role !== 'proposal' || m.status !== 'pending') return;
+  if (ok) {
+    state.files[state.space][m.path] = m.content;
+    save();
+    m.status = 'approved';
+    audit('ok', 'agent wrote ' + m.path, m.content.length + ' bytes — approved by you');
+    agMsgs.push({ role:'tool', text: 'TOOL RESULT: wrote ' + m.path + ' (' + m.content.length + ' chars)' });
+  } else {
+    m.status = 'denied';
+    audit('deny', 'agent write denied', m.path);
+    agMsgs.push({ role:'tool', text: 'TOOL RESULT: denied by the user — ' + m.path });
+  }
+  agentChatRender(); agentChatSave();
+  agentStep(1);
+}
+
+function agentChatNew(){
+  if (!confirm('Start a new chat? The current one is cleared.')) return;
+  agMsgs = []; agentChatRender(); agentChatSave();
+}
+
+/* ---------------------------------------------------------------------------
+   REMOTE HELP — screen share + chat between two Gea browsers, peer to peer
+   No server: the two sides swap two short codes (offer, then answer) by hand.
+   --------------------------------------------------------------------------- */
+let rtcPc = null, rtcDc = null, rtcStream = null;
+
+function rtcWaitIce(pc){
+  return new Promise((res) => {
+    if (pc.iceGatheringState === 'complete') return res();
+    const t = setTimeout(res, 2500);
+    pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } };
+  });
+}
+function rtcEncode(desc){ return btoa(unescape(encodeURIComponent(JSON.stringify(desc)))); }
+function rtcDecode(code){ return JSON.parse(decodeURIComponent(escape(atob(String(code).trim())))); }
+function rtcSetState(t){ const el = $('#rtState'); if (el) el.textContent = t; }
+function rtcAddChat(who, text){
+  const host = $('#rtChat'); if (!host) return;
+  const d = document.createElement('div'); d.className = 'mono';
+  d.style.cssText = 'font-size:9.5px;line-height:1.6;padding:3px 0;border-bottom:1px solid var(--line)';
+  d.textContent = who + ': ' + text;
+  host.appendChild(d); host.scrollTop = host.scrollHeight;
+}
+function rtcWire(){
+  if (!rtcDc) return;
+  rtcDc.onopen = () => rtcSetState('connected');
+  rtcDc.onmessage = (e) => rtcAddChat('them', e.data);
+  rtcDc.onclose = () => rtcSetState('closed');
+}
+function rtcNewPc(){
+  if (rtcPc) try { rtcPc.close(); } catch (e) {}
+  rtcPc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+  return rtcPc;
+}
+
+async function rtcStartShare(){
+  try {
+    rtcStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+  } catch (e) { rtcSetState('screen share cancelled'); return; }
+  const pc = rtcNewPc();
+  rtcStream.getTracks().forEach(t => pc.addTrack(t, rtcStream));
+  rtcDc = pc.createDataChannel('chat');
+  rtcWire();
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await rtcWaitIce(pc);
+  $('#rtOffer').value = rtcEncode(pc.localDescription);
+  rtcSetState('offer ready — send this code to your helper');
+}
+
+async function rtcHostConnect(){
+  const code = ($('#rtReply').value || '').trim();
+  if (!code || !rtcPc) { rtcSetState('start sharing first'); return; }
+  try {
+    await rtcPc.setRemoteDescription(rtcDecode(code));
+    rtcSetState('connecting…');
+  } catch (e) { rtcSetState('bad code: ' + e.message); }
+}
+
+async function rtcHelperConnect(){
+  const code = ($('#rtPaste').value || '').trim();
+  if (!code) return;
+  try {
+    const pc = rtcNewPc();
+    pc.ontrack = (ev) => {
+      const v = $('#rtVideo');
+      if (v) { v.srcObject = ev.streams[0]; v.play().catch(() => {}); }
+    };
+    pc.ondatachannel = (ev) => { rtcDc = ev.channel; rtcWire(); };
+    await pc.setRemoteDescription(rtcDecode(code));
+    const ans = await pc.createAnswer();
+    await pc.setLocalDescription(ans);
+    await rtcWaitIce(pc);
+    $('#rtAnswer').value = rtcEncode(pc.localDescription);
+    rtcSetState('answer ready — send it back to them');
+  } catch (e) { rtcSetState('bad code: ' + e.message); }
+}
+
+function rtcSend(){
+  const inp = $('#rtMsg'); if (!inp) return;
+  if (!rtcDc || rtcDc.readyState !== 'open') { rtcSetState('not connected'); return; }
+  const t = inp.value.trim(); if (!t) return;
+  rtcDc.send(t); rtcAddChat('you', t); inp.value = '';
+}
+
+function rtcStop(){
+  try { if (rtcDc) rtcDc.close(); } catch (e) {}
+  try { if (rtcPc) rtcPc.close(); } catch (e) {}
+  try { if (rtcStream) rtcStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+  rtcPc = rtcDc = rtcStream = null;
+  rtcSetState('stopped');
+}
+
+function openRemote(app){
+  $('#appTitle').textContent = app.name;
+  $('#appBadge').textContent = 'p2p';
+  $('#appBody').innerHTML = `<div id="rtWrap" style="height:100%;overflow-y:auto;padding:14px">
+      <div class="mono" id="rtState" style="margin-bottom:12px">idle</div>
+
+      <div class="mono" style="margin-bottom:6px">I need help — share my screen</div>
+      <div style="border:1px solid var(--line);border-radius:12px;padding:12px;background:rgba(255,255,255,.45);margin-bottom:14px">
+        <button class="btn p" id="rtStart" style="width:100%">Start sharing</button>
+        <div class="mono" style="font-size:9px;margin:10px 0 5px">1 · send this code to your helper</div>
+        <textarea id="rtOffer" rows="3" readonly placeholder="your code appears here" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.7);font-family:var(--mono);font-size:10px;color:var(--hi)"></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn" id="rtCopyOffer" style="flex:1;min-height:0;padding:10px">Copy code</button>
+        </div>
+        <div class="mono" style="font-size:9px;margin:12px 0 5px">2 · paste their reply code here</div>
+        <textarea id="rtReply" rows="3" placeholder="paste reply code" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.7);font-family:var(--mono);font-size:10px;color:var(--hi)"></textarea>
+        <button class="btn p" id="rtReplyGo" style="width:100%;margin-top:8px">Connect</button>
+      </div>
+
+      <div class="mono" style="margin-bottom:6px">I can help — connect to their screen</div>
+      <div style="border:1px solid var(--line);border-radius:12px;padding:12px;background:rgba(255,255,255,.45);margin-bottom:14px">
+        <div class="mono" style="font-size:9px;margin-bottom:5px">1 · paste the code they sent you</div>
+        <textarea id="rtPaste" rows="3" placeholder="paste their code" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.7);font-family:var(--mono);font-size:10px;color:var(--hi)"></textarea>
+        <button class="btn p" id="rtPasteGo" style="width:100%;margin-top:8px">Connect</button>
+        <div class="mono" style="font-size:9px;margin:10px 0 5px">2 · send this answer back</div>
+        <textarea id="rtAnswer" rows="3" readonly placeholder="answer code appears here" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.7);font-family:var(--mono);font-size:10px;color:var(--hi)"></textarea>
+        <button class="btn" id="rtCopyAnswer" style="width:100%;margin-top:8px">Copy answer</button>
+      </div>
+
+      <div class="mono" style="margin-bottom:6px">Their screen</div>
+      <video id="rtVideo" autoplay playsinline muted style="width:100%;border-radius:12px;border:1px solid var(--line2);background:#000;min-height:120px"></video>
+
+      <div class="mono" style="margin:14px 0 6px">Chat</div>
+      <div id="rtChat" style="max-height:160px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:rgba(255,255,255,.45)"></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <input id="rtMsg" placeholder="message" style="flex:1;padding:11px 14px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.7);font-size:14px;color:var(--hi)">
+        <button class="btn p" id="rtSend" style="flex:0 0 auto">Send</button>
+      </div>
+      <button class="btn" id="rtStop" style="width:100%;margin-top:12px">Stop</button>
+    </div>`;
+  show('v-app');
+  audit('info', 'opened Remote help', 'p2p');
+  $('#rtStart').onclick = rtcStartShare;
+  $('#rtReplyGo').onclick = rtcHostConnect;
+  $('#rtPasteGo').onclick = rtcHelperConnect;
+  $('#rtSend').onclick = rtcSend;
+  $('#rtStop').onclick = rtcStop;
+  $('#rtCopyOffer').onclick = () => { const v = $('#rtOffer').value; if (navigator.clipboard) navigator.clipboard.writeText(v).catch(()=>{}); toast('Code copied'); };
+  $('#rtCopyAnswer').onclick = () => { const v = $('#rtAnswer').value; if (navigator.clipboard) navigator.clipboard.writeText(v).catch(()=>{}); toast('Answer copied'); };
+}
+
+/* ---- share a space by link: the files ride in the URL fragment ------------ */
+function shareSpaceLink(){
+  const payload = { v:1, name: space().name, files: state.files[state.space] || {} };
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  return location.origin + location.pathname + '#space=' + b64;
+}
+
+function openShare(){
+  const link = shareSpaceLink();
+  $('#shareTitle').textContent = 'Share this space';
+  $('#shareDesc').textContent = Object.keys(state.files[state.space] || {}).length + ' files from ' + space().name + ' — the link carries them.';
+  $('#shareLink').value = link;
+  $('#shareImport').style.display = 'none';
+  $('#shareCopy').style.display = '';
+  $('#shareScrim').dataset.open = 'true';
+}
+
+function checkSharedLink(){
+  const h = location.hash || '';
+  if (h.indexOf('#space=') !== 0) return;
+  try {
+    const p = JSON.parse(decodeURIComponent(escape(atob(h.slice(7)))));
+    const files = p.files || {};
+    const n = Object.keys(files).length;
+    if (!n) return;
+    window.__shared = files;
+    $('#shareTitle').textContent = 'A shared space';
+    $('#shareDesc').textContent = n + ' files from ' + (p.name || 'a space') + ' — import into ' + space().name + '?';
+    $('#shareLink').value = location.href;
+    $('#shareCopy').style.display = 'none';
+    $('#shareImport').style.display = '';
+    $('#shareScrim').dataset.open = 'true';
+  } catch (e) { /* not a share link */ }
+}
+
+function importShared(){
+  const files = window.__shared || {};
+  let n = 0;
+  Object.keys(files).forEach(k => { state.files[state.space][k] = String(files[k]); n++; });
+  save();
+  audit('ok', 'imported shared space', n + ' files into ' + space().name);
+  $('#shareScrim').dataset.open = 'false';
+  renderGrid();
+  toast('Imported ' + n + ' files');
+}
+
+/* ---------------------------------------------------------------------------
+   SYSTEM PANEL
+   Reads /proc through the agent. There is no endpoint that kills a process,
+   changes a setting or stops a service — and that is deliberate. A monitor that
+   can act is a different product with a different threat model; the AI should be
+   able to see the machine, not break it. Argus made the same call for its MCP
+   interface: read everything, change nothing.
+   ------------------------------------------------------------------------- */
+let sysTimer = null;
+
+async function openSystem(app){
+  $('#appTitle').textContent = app.name;
+  $('#appBadge').textContent = 'read-only';
+  $('#appBody').innerHTML = `<div id="sysWrap" style="height:100%;overflow-y:auto;padding:14px">
+      <div class="mono" id="sysStatus" style="margin-bottom:12px">connecting…</div>
+      <div id="sysCards" style="display:grid;grid-template-columns:1fr 1fr;gap:9px"></div>
+      <div class="mono" style="margin:16px 0 8px">Top processes · by memory</div>
+      <div id="sysProcs"></div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn" id="sysRefresh">Refresh</button>
+        <button class="btn" id="sysPause">Pause</button>
+      </div>
+    </div>`;
+  show('v-app');
+  audit('info', 'opened System panel', state.agent);
+  await sysRefresh();
+  if (sysTimer) clearInterval(sysTimer);
+  sysTimer = setInterval(sysRefresh, 2000);
+  $('#sysRefresh').onclick = sysRefresh;
+  $('#sysPause').onclick = (e) => {
+    if (sysTimer) { clearInterval(sysTimer); sysTimer = null; e.target.textContent = 'Resume'; }
+    else { sysTimer = setInterval(sysRefresh, 2000); e.target.textContent = 'Pause'; }
+  };
+}
+
+function fmtBytes(kb){
+  if (kb > 1048576) return (kb / 1048576).toFixed(1) + ' GB';
+  if (kb > 1024) return (kb / 1024).toFixed(0) + ' MB';
+  return kb + ' KB';
+}
+function fmtUptime(s){
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
+}
+
+async function sysRefresh(){
+  const st = $('#sysStatus');
+  if (!st) return;
+  try {
+    const r = await agentFetch('/api/sys/snapshot', {cache:'no-store'});
+    if (!r.ok) throw new Error('agent HTTP ' + r.status);
+    const s = await r.json();
+
+    st.innerHTML = `${esc(s.host)} · ${esc(s.kernel)} · ${s.cores} core${s.cores === 1 ? '' : 's'}
+      · up ${fmtUptime(s.uptime_s)} · load ${(s.load || []).join(' / ')}`;
+
+    const cards = [];
+    cards.push(['CPU', s.cpu_pct + '%', null]);
+    if (s.memory) cards.push(['Memory', s.memory.pct + '%', fmtBytes(s.memory.used_kb) + ' of ' + fmtBytes(s.memory.total_kb)]);
+    if (s.disk) cards.push(['Disk', s.disk.pct + '%', (s.disk.used / 1073741824).toFixed(1) + ' of ' + (s.disk.total / 1073741824).toFixed(0) + ' GB']);
+    if (s.temps && s.temps.length) cards.push(['Temp', s.temps[0].c + '°C', s.temps[0].label]);
+    else cards.push(['Temp', '—', 'no sensor']);
+
+    $('#sysCards').innerHTML = cards.map(([k, v, sub]) => `
+      <div style="border:1px solid var(--line);border-radius:12px;padding:12px 13px;background:rgba(255,255,255,.45)">
+        <div class="mono" style="font-size:9px">${esc(k)}</div>
+        <div style="font-size:20px;color:var(--hi);margin-top:3px;letter-spacing:-.02em">${esc(v)}</div>
+        ${sub ? `<div class="mono" style="font-size:8.5px;margin-top:2px">${esc(sub)}</div>` : ''}
+      </div>`).join('');
+
+    $('#sysProcs').innerHTML = (s.processes || []).map(pr => `
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:10px;
+           border:1px solid var(--line);background:rgba(255,255,255,.35);margin-bottom:5px">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12.5px;color:var(--hi);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(pr.name)}</div>
+          <div class="mono" style="font-size:8.5px">pid ${pr.pid} · ${esc(pr.state)} · cpu ${pr.cpu_s}s total</div>
+        </div>
+        <div class="mono" style="font-size:10px;color:var(--accent)">${fmtBytes(pr.rss_kb)}</div>
+      </div>`).join('') || '<div class="mono">no processes</div>';
+  } catch (e) {
+    if (sysTimer) { clearInterval(sysTimer); sysTimer = null; }
+    st.innerHTML = `<span style="color:var(--danger)">Agent unreachable</span> — ${esc(state.agent)}`;
+    $('#sysCards').innerHTML = '';
+    $('#sysProcs').innerHTML = `<div class="mono" style="line-height:1.8;padding:8px 0">
+      System stats come from the host, not from this page.<br>
+      Run the agent on a machine and point Settings at it:<br><br>
+      python3 gea_agent.py --port 8790</div>`;
+    audit('deny', 'sys.read failed', String(e.message));
+  }
+}
+
+/* ---- backup: export and import ------------------------------------------
+   A file-based app cannot update itself, and in a sandboxed viewer it cannot
+   even keep storage. Export is the honest answer: your data leaves as a file
+   you own, and comes back into any later version.
+   ------------------------------------------------------------------------- */
+function backupObject(){
+  return {
+    app: 'gea',
+    version: VERSION,
+    exported: new Date().toISOString(),
+    spaces: SPACES.map(sp => sp.key),
+    current: state.space,
+    files: state.files,
+    installed: state.installed,
+    recents: state.recents || [],
+    audit: (state.audit || []).slice(0, 200),
+  };
+}
+
+function doExport(){
+  try {
+    const data = JSON.stringify(backupObject(), null, 2);
+    const blob = new Blob([data], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'gea-backup-' + new Date().toISOString().slice(0,10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    audit('ok', 'exported backup', data.length + ' bytes');
+    toast('Exported');
+  } catch (e) {
+    toast('Export failed: ' + e.message);
+    audit('deny', 'export failed', String(e.message));
+  }
+}
+
+async function doImport(file){
+  try {
+    const text = await file.text();
+    const obj = JSON.parse(text);
+    if (obj.app !== 'gea' || !obj.files || typeof obj.files !== 'object') {
+      throw new Error('not a Gea backup');
+    }
+    // keep every space the current build knows about, even if the backup predates it
+    SPACES.forEach(sp => { if (!obj.files[sp.key]) obj.files[sp.key] = {}; });
+    state.files = obj.files;
+    state.installed = obj.installed || {};
+    state.recents = Array.isArray(obj.recents) ? obj.recents : [];
+    if (obj.current && SPACES.some(sp => sp.key === obj.current)) state.space = obj.current;
+    save();
+    audit('ok', 'imported backup', 'from v' + (obj.version || '?'));
+    renderGrid(); renderNav(); renderDock(); renderAudit();
+    toast('Imported');
+  } catch (e) {
+    toast('Import failed: ' + e.message);
+    audit('deny', 'import failed', String(e.message));
+  }
+}
+
+/* ---- chrome -------------------------------------------------------------- */
+$('#backBtn').onclick = () => { show('v-home'); renderGrid(); };
+$('#pairGo').onclick = submitPair;
+$('#pairCancel').onclick = () => closePair(false);
+$('#pairCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitPair(); });
+$('#searchBtn').onclick = openSearch;
+$('#searchClose').onclick = () => { show('v-home'); renderGrid(); };
+$('#searchInput').addEventListener('input', (e) => runSearch(e.target.value));
+$('#searchInput').addEventListener('keydown', (e) => { if (e.key === 'Escape') { show('v-home'); renderGrid(); } });
+$('#drawerBtn').onclick = openDrawer;
+
+/* ---- Phoenix menu: space chip + Apps + the ⋮ menu ---- */
+function closeDrops(){
+  ['spaceDrop', 'geaMenu'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.dataset.open = 'false';
+  });
+}
+function renderSpaceDrop(){
+  const d = document.getElementById('spaceDrop'); if (!d) return;
+  d.innerHTML = '';
+  SPACES.forEach(s => {
+    const b = document.createElement('button');
+    b.className = 'mi' + (s.key === state.space ? ' on' : '');
+    b.textContent = s.name;
+    b.onclick = () => { closeDrops(); setSpace(s.key); };
+    d.appendChild(b);
+  });
+}
+(function wirePhoenixMenu(){
+  const chip = document.getElementById('spaceChip');
+  if (chip) chip.onclick = (e) => {
+    e.stopPropagation();
+    const d = document.getElementById('spaceDrop');
+    const open = d.dataset.open === 'true';
+    closeDrops(); if (!open) { renderSpaceDrop(); d.dataset.open = 'true'; }
+  };
+  const mb = document.getElementById('btnMenu');
+  if (mb) mb.onclick = (e) => {
+    e.stopPropagation();
+    const d = document.getElementById('geaMenu');
+    const open = d.dataset.open === 'true';
+    closeDrops(); if (!open) d.dataset.open = 'true';
+  };
+  const ab = document.getElementById('btnApps');
+  if (ab) ab.onclick = (e) => { e.stopPropagation(); closeDrops(); openDrawer(); };
+  const gs = document.getElementById('gmSearch');
+  if (gs) gs.onclick = () => { closeDrops(); openSearch(); };
+  const gsh = document.getElementById('gmShare');
+  if (gsh) gsh.onclick = () => { closeDrops(); openShare(); };
+  const ga = document.getElementById('gmAbout');
+  if (ga) ga.onclick = () => { closeDrops(); toast('Gea ' + VERSION + ' · ' + BUILD + ' — space-scoped workspace shell'); };
+  document.addEventListener('click', closeDrops);
+})();
+$('#drawerFilter').addEventListener('input', (e) => renderDrawer(e.target.value));
+$('#btnAudit').onclick = () => { renderAudit(); $('#auditScrim').dataset.open = 'true'; };
+$('#shareCopy').onclick = () => { const v = $('#shareLink').value; if (navigator.clipboard) navigator.clipboard.writeText(v).catch(()=>{}); toast('Link copied'); };
+$('#shareImport').onclick = importShared;
+$('#shareClose').onclick = () => { $('#shareScrim').dataset.open = 'false'; try { history.replaceState(null, '', location.pathname); } catch (e) {} };
+$('#btnSettings').onclick = () => {
+  $('#setAgent').value = state.agent || '';
+  $('#setPhone').value = state.phone || '';
+  $('#verLine').textContent = 'Gea ' + VERSION + ' · ' + BUILD;
+  const note = $('#storeNote');
+  if (CAN_STORE) {
+    note.innerHTML = '<span style="color:var(--mint)">Storage available.</span> ' +
+      'Notes and files stay in this browser between visits. Export before switching devices.';
+  } else {
+    note.innerHTML = '<span style="color:var(--amber)">Storage is blocked in this viewer.</span> ' +
+      'Anything you write disappears when the page reloads. Export to keep it, or open the ' +
+      'file in Chrome directly.';
+  }
+  $('#setKey').value = state.key || '';
+  $('#setScrim').dataset.open = 'true';
+};
+$('#exportBtn').onclick = doExport;
+$('#importBtn').onclick = () => $('#importFile').click();
+$('#importFile').addEventListener('change', (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (f) doImport(f);
+  e.target.value = '';
+});
+$('#setCancel').onclick = () => $('#setScrim').dataset.open = 'false';
+$('#setSave').onclick = () => {
+  state.agent = ($('#setAgent').value.trim() || location.origin);
+  state.phone = ($('#setPhone').value.trim() || state.phone);
+  state.key = $('#setKey').value.trim();
+  save(); $('#setScrim').dataset.open = 'false';
+  probeHost();
+  audit('ok','settings saved', state.agent); toast('Saved');
+};
+document.querySelectorAll('.scrim').forEach(s => {
+  s.addEventListener('click', (e) => { if (e.target === s) s.dataset.open = 'false'; });
+});
+$('#andRefresh').onclick = refreshAndroid;
+$('#andStop').onclick = async () => {
+  try { await agentPost('/api/stop'); audit('info','android session stopped'); }
+  catch(e){ audit('deny','stop failed', String(e.message)); }
+  refreshAndroid();
+};
+
+function renderAudit(){
+  const el = $('#auditList');
+  if (!el) return;
+  if (!state.audit.length) { el.innerHTML = '<div class="ev info">Nothing yet.</div>'; return; }
+
+  // group by the day recorded, so history reads as a timeline rather than a wall
+  const groups = [];
+  let cur = null;
+  state.audit.forEach(e => {
+    const day = e.day || 'earlier';
+    if (!cur || cur.day !== day) { cur = { day, items: [] }; groups.push(cur); }
+    cur.items.push(e);
+  });
+
+  el.innerHTML = groups.map(g => `
+    <div class="mono" style="margin:14px 0 8px">${esc(g.day)} · ${g.items.length} event${g.items.length === 1 ? '' : 's'}</div>
+    ${g.items.map(e => `
+      <div class="ev ${e.kind}"><span class="t">${e.t}</span>
+        <span class="a">${esc(e.what)}</span>${e.extra ? `<div>${esc(e.extra)}</div>` : ''}</div>`).join('')}
+  `).join('');
+}
+
+/* ---- offline + service worker -------------------------------------------- */
+function offline(on){ $('#offline').dataset.on = on ? 'true' : 'false'; }
+window.addEventListener('online', () => offline(false));
+window.addEventListener('offline', () => offline(true));
+if (!navigator.onLine) offline(true);
+
+// Reading navigator.serviceWorker THROWS in a sandboxed context that lacks
+// allow-same-origin — and `'serviceWorker' in navigator` reads it too, so even
+// the feature check killed the boot. Everything here is optional; wrap it all.
+//
+// When served over HTTPS the worker caches the shell, so the app opens offline
+// and can be told when a newer version exists. When opened as a file there is no
+// worker at all, and the app simply runs from the file as before.
+let swReg = null;
+
+function showUpdate(){
+  const bar = document.getElementById('updateBar');
+  if (bar) bar.style.display = 'flex';
+}
+
+/* single-file build — no service worker to register */
+
+function probeHost(){
+  const addr = (state.agent || '').trim();
+  if (!addr || addr === location.origin) { setAgentDot(!!state.key); state.hostStore = false; return; }
+  agentFetch('/api/status', {cache:'no-store'})
+    .then(r => { setAgentDot(r.ok); if (r.ok) return probeHostStore(); })
+    .catch(() => { setAgentDot(false); state.hostStore = false; });
+}
+
+/* ---- boot ---------------------------------------------------------------- */
+try {
+renderGrid(); renderNav(); renderDock(); renderAudit();
+if (!lsGet('gea.seen')) {
+  $('#firstrun').style.display = 'block';
+  lsSet('gea.seen', '1');
+}
+audit('info','session opened');
+try { checkSharedLink(); } catch (e) {}
+// probe the agent once so the dot means something
+probeHost();
+} catch (err) {
+  const box = document.getElementById('fatal');
+  const msg = document.getElementById('fatalMsg');
+  if (box && msg) { box.style.display = 'block'; msg.textContent = String(err && err.message || err); }
+}
+
+// A small handle for testing and for power users in the console. It exposes the
+// same things the UI does — nothing here can act without the grants.
+window.__gea = { VERSION, BUILD, CAN_STORE, backupObject, doImport, state, APPS, SPACES, probeHostStore, hostFs };
+})();
+</script>
+</body>
+</html>
